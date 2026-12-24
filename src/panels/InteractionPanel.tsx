@@ -89,9 +89,17 @@ export function InteractionPanel() {
   const action = interaction?.action;
 
   return (
-    <div className="border-t border-zinc-200" data-testid="interaction-panel">
-      <header className="flex items-center justify-between px-4 py-2.5">
-        <h2 className="text-xs font-semibold tracking-wide text-zinc-500">交互</h2>
+    <div
+      className="flex max-h-[45%] shrink-0 flex-col overflow-y-auto border-t border-zinc-200 bg-white"
+      data-testid="interaction-panel"
+    >
+      <header className="sticky top-0 z-10 flex shrink-0 items-center justify-between bg-white px-4 py-2.5">
+        <h2 className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+          交互
+          <span className="rounded bg-zinc-100 px-1.5 py-0.5 text-[10px] font-normal normal-case tracking-normal text-zinc-500">
+            点击
+          </span>
+        </h2>
         <span className="text-[11px] text-zinc-400">触发方式：点击</span>
       </header>
 

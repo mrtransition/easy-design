@@ -43,9 +43,15 @@ const styleSchema = z.object({
   placeholder: z.string().optional(),
 });
 
-const layerSchema = z.object({
+export const layerSchema = z.object({
   id: z.string().min(1),
-  type: z.enum(['rect', 'text', 'button', 'input', 'image', 'list', 'navbar', 'card', 'icon']),
+  type: z.enum([
+    'rect', 'text', 'button', 'input', 'image', 'list', 'navbar', 'card', 'icon',
+    'select', 'textarea', 'switch', 'checkbox', 'radio', 'date', 'number', 'search',
+    'table', 'tabs', 'tag', 'avatar', 'badge', 'stats', 'progress', 'rate', 'slider',
+    'breadcrumb', 'pagination', 'steps', 'timeline', 'bottomTab', 'sidebar',
+    'collapse', 'modal', 'empty', 'skeleton', 'alert', 'divider', 'carousel', 'upload', 'tree', 'tooltip',
+  ]),
   name: z.string(),
   x: z.number().finite(),
   y: z.number().finite(),
@@ -94,6 +100,28 @@ const assetSchema = z.object({
   bytes: z.number().finite().nonnegative(),
 });
 
+const colorTokensSchema = z
+  .object({
+    primary: z.string(),
+    success: z.string(),
+    warning: z.string(),
+    danger: z.string(),
+    text: z.string(),
+    textSecondary: z.string(),
+    border: z.string(),
+    surface: z.string(),
+    background: z.string(),
+  })
+  .partial();
+
+export const tokensSchema = z
+  .object({
+    colors: colorTokensSchema,
+    radius: z.object({ sm: z.number().finite(), md: z.number().finite(), lg: z.number().finite() }).partial(),
+    fontSize: z.object({ sm: z.number().finite(), md: z.number().finite(), lg: z.number().finite() }).partial(),
+  })
+  .partial();
+
 const projectFileSchema = z.object({
   schemaVersion: z.literal(CURRENT_SCHEMA_VERSION),
   project: z.object({
@@ -101,6 +129,7 @@ const projectFileSchema = z.object({
     name: z.string(),
     artboardType: z.enum(['mobile', 'pad', 'web', 'admin']),
     styleMode: z.enum(['lofi', 'hifi']),
+    tokens: tokensSchema.optional(),
     createdAt: z.string().min(1),
     updatedAt: z.string().min(1),
     pages: z.array(pageSchema).min(1),

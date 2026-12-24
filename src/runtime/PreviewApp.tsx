@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import type { MouseEvent } from 'react';
 import { LayerRenderer } from '../components/renderers';
 import { adaptProjectForDevice, deviceOfPage } from '../domain/responsive';
-import type { DeviceKind, Page, ProjectFile } from '../domain/types';
+import { tokensOf } from '../domain/tokens';
+import type { DeviceKind, Layer, Page, ProjectFile } from '../domain/types';
 import frameCss from './frame.css?inline';
 import { createInitialState, findInteractionOf, findInteractiveLayerAt, nextState } from './interpret';
 import type { RuntimeState } from './interpret';
@@ -69,7 +70,10 @@ export function PreviewApp({ file, previewDevice = null }: PreviewAppProps) {
   );
   const project = adapted.project;
   const assets = adapted.assets;
+  const tokens = tokensOf(project);
   const [state, setState] = useState<RuntimeState>(() => createInitialState(project));
+  /** 预设组件内部状态（Tab 选中、折叠展开、开关勾选、弹窗开关等），仅存在于预览运行时 */
+  const [overrides, setOverrides] = useState<Record<string, Record<string, unknown>>>({});
 
   const currentPage = useMemo<Page | undefined>(() => {
     const pages = project.pages;
@@ -99,8 +103,75 @@ export function PreviewApp({ file, previewDevice = null }: PreviewAppProps) {
     return { x: e.clientX - rect.left, y: e.clientY - rect.top };
   };
 
+  const setLayerOverride = (layerId: string, patch: Record<string, unknown>): void => {
+    setOverrides((prev) => ({ ...prev, [layerId]: { ...(prev[layerId] ?? {}), ...patch } }));
+  };
+
+  /** 预设组件交互：无需在交互面板配置，预览与离线演示包中直接可用。 */
+  const handlePresetClick = (page: Page, e: MouseEvent<HTMLDivElement>): boolean => {
+    const el = e.target instanceof Element ? e.target : null;
+    if (!el) return false;
+    const layerEl = el.closest<HTMLElement>('[data-layer-id]');
+    if (!layerEl || !e.currentTarget.contains(layerEl)) return false;
+    const layerId = layerEl.dataset.layerId;
+    const layer = layerId ? page.layers.find((l) => l.id === layerId) : undefined;
+    if (!layer) return false;
+    const props: Record<string, unknown> = { ...layer.props, ...(overrides[layer.id] ?? {}) };
+    if (props.disabled === true) return true;
+
+    const tabEl = el.closest<HTMLElement>('[data-tab-index]');
+    if ((layer.type === 'tabs' || layer.type === 'bottomTab') && tabEl) {
+      const idx = Number(tabEl.dataset.tabIndex);
+      if (Number.isInteger(idx) && idx >= 0) {
+        setLayerOverride(layer.id, { activeIndex: idx });
+        return true;
+      }
+    }
+    const itemEl = el.closest<HTMLElement>('[data-item-index]');
+    if (layer.type === 'sidebar' && itemEl) {
+      const idx = Number(itemEl.dataset.itemIndex);
+      if (Number.isInteger(idx) && idx >= 0) {
+        setLayerOverride(layer.id, { activeIndex: idx });
+        return true;
+      }
+    }
+    const pageEl = el.closest<HTMLElement>('[data-page-index]');
+    if (layer.type === 'pagination' && pageEl) {
+      const num = Number(pageEl.dataset.pageIndex);
+      if (Number.isInteger(num) && num >= 1) {
+        setLayerOverride(layer.id, { current: num });
+        return true;
+      }
+    }
+    if (layer.type === 'collapse' && el.closest('[data-collapse-toggle]')) {
+      setLayerOverride(layer.id, { expanded: !(props.expanded !== false) });
+      return true;
+    }
+    if (layer.type === 'switch' || layer.type === 'checkbox') {
+      const current = typeof props.checked === 'boolean' ? props.checked : layer.type === 'switch';
+      setLayerOverride(layer.id, { checked: !current });
+      return true;
+    }
+    if (layer.type === 'radio') {
+      setLayerOverride(layer.id, { checked: true });
+      return true;
+    }
+    if (layer.type === 'modal') {
+      if (el.closest('[data-modal-close], [data-modal-cancel], [data-modal-confirm]')) {
+        setLayerOverride(layer.id, { open: false });
+        return true;
+      }
+      if (el.closest('[data-modal-reopen]')) {
+        setLayerOverride(layer.id, { open: true });
+        return true;
+      }
+    }
+    return false;
+  };
+
   const handleClick = (page: Page) => (e: MouseEvent<HTMLDivElement>): void => {
     e.stopPropagation();
+    if (handlePresetClick(page, e)) return;
     const { x, y } = pointInPage(e, page);
     const layer = findInteractiveLayerAt(page, x, y, project);
     const interaction = layer ? findInteractionOf(project, layer.id) : undefined;
@@ -111,6 +182,8 @@ export function PreviewApp({ file, previewDevice = null }: PreviewAppProps) {
     page.layers.map((layer) => {
       if (!layer.visible) return null;
       const interactive = !!findInteractionOf(project, layer.id);
+      const override = overrides[layer.id];
+      const rendered: Layer = override ? { ...layer, props: { ...layer.props, ...override } } : layer;
       return (
         <div
           key={layer.id}
@@ -126,7 +199,7 @@ export function PreviewApp({ file, previewDevice = null }: PreviewAppProps) {
             opacity: (layer.style.opacity ?? 100) / 100,
           }}
         >
-          <LayerRenderer layer={layer} styleMode={project.styleMode} assets={assets} />
+          <LayerRenderer layer={rendered} styleMode={project.styleMode} assets={assets} tokens={tokens} />
         </div>
       );
     });

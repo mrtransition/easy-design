@@ -1,6 +1,6 @@
 import { DndContext, PointerSensor, useDraggable, useDroppable, useSensor, useSensors } from '@dnd-kit/core';
 import type { DragEndEvent } from '@dnd-kit/core';
-import { FileText, GripVertical, Plus, SquareStack, Trash2 } from 'lucide-react';
+import { FileText, GripVertical, LayoutTemplate, Plus, SquareStack, Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import {
   createAddPageCommand,
@@ -9,11 +9,13 @@ import {
   createReorderPagesCommand,
 } from '../domain/commands/registry';
 import { createPage } from '../domain/factory';
+import { buildPageTemplate, PAGE_TEMPLATES } from '../domain/pageTemplates';
+import type { PageTemplateKind } from '../domain/pageTemplates';
 import { normalPages } from '../domain/queries';
 import type { Page } from '../domain/types';
 import { useEditorStore } from '../store/editorStore';
 import { cn } from '../ui/cn';
-import { toastWarning } from '../ui/Toast';
+import { toastSuccess, toastWarning } from '../ui/Toast';
 
 interface PageRowProps {
   page: Page;
@@ -63,8 +65,8 @@ function PageRow({ page, isActive, onSwitch, onRename, onDelete }: PageRowProps)
       data-testid={`page-row-${page.id}`}
       data-active={isActive ? 'true' : 'false'}
       className={cn(
-        'group relative flex items-center gap-1.5 rounded-md px-1.5 py-1.5 text-sm',
-        isActive ? 'bg-blue-50 text-blue-700' : 'text-zinc-700 hover:bg-zinc-100',
+        'group relative flex items-center gap-1.5 rounded-md px-2 py-1.5 text-[13px]',
+        isActive ? 'bg-blue-50 font-medium text-blue-700' : 'text-zinc-700 hover:bg-zinc-100',
         isDragging && 'opacity-40',
         isOver && 'ring-1 ring-blue-400',
       )}
@@ -142,8 +144,30 @@ export function PageTree() {
   const project = useEditorStore((s) => s.projectFile?.project ?? null);
   const currentPageId = useEditorStore((s) => s.currentPageId);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }));
+  const [tplOpen, setTplOpen] = useState(false);
+  const tplRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!tplOpen) return undefined;
+    const onDown = (e: PointerEvent): void => {
+      if (tplRef.current && !tplRef.current.contains(e.target as Node)) setTplOpen(false);
+    };
+    window.addEventListener('pointerdown', onDown);
+    return () => window.removeEventListener('pointerdown', onDown);
+  }, [tplOpen]);
 
   if (!project) return null;
+
+  const addTemplate = (kind: PageTemplateKind): void => {
+    const state = useEditorStore.getState();
+    const proj = state.projectFile?.project;
+    if (!proj) return;
+    const page = buildPageTemplate(kind, proj);
+    state.dispatch(createAddPageCommand(page));
+    state.setCurrentPage(page.id);
+    setTplOpen(false);
+    toastSuccess(`已添加「${page.name}」页面模板，可继续修改文案与样式`);
+  };
 
   const addPage = (kind: 'page' | 'popup'): void => {
     const state = useEditorStore.getState();
@@ -181,16 +205,58 @@ export function PageTree() {
   };
 
   return (
-    <section className="flex min-h-0 flex-1 flex-col" data-testid="page-tree">
-      <header className="flex items-center justify-between px-4 pb-1 pt-3">
-        <h2 className="text-xs font-semibold tracking-wide text-zinc-500">页面（{project.pages.length}）</h2>
-        <div className="flex items-center gap-1">
+    <section
+      className="flex max-h-[38%] min-h-[136px] shrink-0 flex-col overflow-hidden border-t border-zinc-200 bg-white"
+      data-testid="page-tree"
+    >
+      <header className="flex shrink-0 items-center justify-between gap-2 px-3 pb-1.5 pt-2.5">
+        <h2 className="flex items-baseline gap-1 text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+          页面
+          <span className="text-[10px] font-normal text-zinc-400">({project.pages.length})</span>
+        </h2>
+        <div className="flex items-center gap-0.5">
+          <div className="relative" ref={tplRef}>
+            <button
+              type="button"
+              data-testid="page-template-toggle"
+              aria-haspopup="menu"
+              aria-expanded={tplOpen}
+              title="从页面模板新增（登录 / 列表 / 表单）"
+              onClick={() => setTplOpen((v) => !v)}
+              className="flex h-6 items-center gap-1 rounded-md px-1.5 text-[11px] text-zinc-500 transition-colors hover:bg-zinc-100 hover:text-blue-600"
+            >
+              <LayoutTemplate size={12} />
+              模板
+            </button>
+            {tplOpen ? (
+              <div
+                role="menu"
+                data-testid="page-template-menu"
+                className="absolute right-0 top-7 z-30 w-44 overflow-hidden rounded-lg border border-zinc-200 bg-white py-1 shadow-xl"
+              >
+                {PAGE_TEMPLATES.map((tpl) => (
+                  <button
+                    key={tpl.kind}
+                    type="button"
+                    role="menuitem"
+                    data-testid={`page-template-${tpl.kind}`}
+                    className="flex w-full flex-col items-start gap-0.5 px-3 py-1.5 text-left text-xs text-zinc-700 transition-colors hover:bg-blue-50 hover:text-blue-700"
+                    onClick={() => addTemplate(tpl.kind)}
+                  >
+                    <span className="font-medium">{tpl.label}</span>
+                    <span className="text-[10px] text-zinc-400">{tpl.description}</span>
+                  </button>
+                ))}
+              </div>
+            ) : null}
+          </div>
+          <div className="mx-0.5 h-4 w-px bg-zinc-200" />
           <button
             type="button"
             data-testid="add-page"
             onClick={() => addPage('page')}
             title="新增页面"
-            className="flex items-center gap-0.5 rounded px-1.5 py-0.5 text-[11px] text-zinc-500 transition-colors hover:bg-zinc-100 hover:text-blue-600"
+            className="flex h-6 items-center gap-0.5 rounded-md px-1.5 text-[11px] text-zinc-500 transition-colors hover:bg-zinc-100 hover:text-blue-600"
           >
             <Plus size={12} />
             页面
@@ -200,7 +266,7 @@ export function PageTree() {
             data-testid="add-popup"
             onClick={() => addPage('popup')}
             title="新增弹窗"
-            className="flex items-center gap-0.5 rounded px-1.5 py-0.5 text-[11px] text-zinc-500 transition-colors hover:bg-zinc-100 hover:text-blue-600"
+            className="flex h-6 items-center gap-0.5 rounded-md px-1.5 text-[11px] text-zinc-500 transition-colors hover:bg-zinc-100 hover:text-blue-600"
           >
             <Plus size={12} />
             弹窗
@@ -209,7 +275,7 @@ export function PageTree() {
       </header>
 
       <DndContext sensors={sensors} onDragEnd={onDragEnd}>
-        <ul className="flex-1 space-y-0.5 overflow-y-auto px-2 pb-3">
+        <ul className="min-h-0 flex-1 space-y-0.5 overflow-y-auto px-2 pb-3">
           {project.pages.map((page) => (
             <PageRow
               key={page.id}

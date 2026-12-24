@@ -15,7 +15,7 @@
 ```bash
 npm install          # 安装依赖（已锁定：React 18 / Vite 5 / Zustand 4 / immer 10 / zod 3 / fflate / html-to-image / @dnd-kit/core / lucide-react / Tailwind 3 / Vitest）
 npm run dev          # 先构建预览运行时 public/runtime.js，再启动开发服务器（默认 http://localhost:5173）
-npm run test         # 运行全部单测（Vitest，9 个文件 119 条用例）
+npm run test         # 运行全部单测（Vitest，10 个文件 131 条用例）
 npm run build        # 构建运行时 + 类型检查（tsc --noEmit）+ 构建主应用到 dist/
 npm run preview      # 以静态服务器方式预览 dist/（离线包验证请直接双击解压后的 index.html，不要依赖 preview）
 npm run typecheck    # 仅做类型检查
@@ -33,7 +33,10 @@ npm run build:runtime # 仅构建 public/runtime.js（离线演示包使用的�
 | 工作台 | 本地项目列表、新建（手机 375×812 / 平板 768×1024 / PC 网页 1440×900 / PC 后台 1280×800 四种画板模板，可选示例模板或空白）、打开 `.lproto`（按钮选择或拖拽文件到页面）、重命名、复制、删除、快照与回滚、脏标记与离开确认 |
 | 画布编辑 | 组件库拖入、单击 / Shift 多选 / 空白处框选、拖拽移动、8 向手柄缩放、吸附辅助线（画板与图层边/中心线）、层级上移下移 / 置顶置底、复制粘贴 / 剪切 / 原地复制 / 删除、撤销重做（拖拽合并为一步，上限 100 步）；页面级设备（手机 / 平板 / PC）一键切换并按锚点自动重排图层（可撤销） |
 | 页面管理 | 多页面 + 弹窗、页面树切换、双击重命名、拖拽排序、删除（级联清理相关交互） |
-| 属性面板 | 无选中时编辑页面名称 / 画板尺寸；单选按组件类型动态渲染字段（位置尺寸、填充描边圆角透明度、文本 / 字号 / 字重 / 颜色 / 对齐、列表项数 / 项高 / 分割线、导航栏标题与返回、卡片阴影、图标选择、图片上传）；多选只显示共有可编辑字段并批量应用 |
+| 属性面板 | 无选中时编辑页面名称 / 画板尺寸与设计 Token（主色等 9 个颜色、圆角 sm/md/lg、字号 sm/md/lg，可一键恢复默认）；单选按组件类型动态渲染字段（位置尺寸、填充描边圆角透明度、文本 / 字号 / 字重 / 颜色 / 对齐、列表项数 / 项高 / 分割线、导航栏标题与返回、卡片阴影、图标搜索与 68 个图标选择（含 38 个 ERP 常用图标）、多端平台 / 状态、图片上传、禁用 / 加载 / 错误状态、折叠展开）；多选只显示共有可编辑字段并批量应用 |
+| 组件库升级 | 42 类组件：新增弹窗 modal、底部 Tab、侧边栏、搜索 / 日期 / 数字 / 单选 / 标签 / 表格 / 标签页 / 折叠 / 上传 / 树 / 提示 / 空状态 / 步骤条 / 时间线等；支持中文/英文搜索、全部/收藏筛选、真实缩略图、将选中图层保存为自定义组件（localStorage，拖入自动生成新 ID）、收藏持久化、JSON 组件包导入导出（携带 Token，schema 校验）；组件面板可一键切换高保真 / 线框风格 |
+| 页面模板 | 页面树“模板”菜单可一键追加登录页 / 列表页 / 表单页（按当前项目画板尺寸生成完整图层） |
+| 预设交互 | 弹窗关闭/取消/确认/重开、Tab/底部 Tab/侧边栏切换、分页切换、折叠展开、开关/复选/单选勾选在预览中开箱可用，无需配置交互；与原有“点击跳转/弹窗/返回”配置共存 |
 | 交互配置 | 点击触发，4 种动作：跳转到页面 / 打开弹窗 / 关闭弹窗（可关闭栈顶或指定弹窗）/ 返回上一页；目标下拉只列合法页面或弹窗；每层仅一条点击交互 |
 | 预览 | 编辑态点「预览」或按 P 进入；按页面设备显示手机外壳（375×812 画板 + 12px 边框）、平板外壳（768×1024 + 16px 边框）或 PC 浏览器外壳（40px 标题栏）；预览时可在「跟随页面 / 手机 / 平板 / PC」间临时切换设备，以多端尺寸检查适配效果；点击命中冒泡链上第一个绑定交互的图层；弹窗带半透明遮罩，点遮罩关闭栈顶弹窗；Esc 退出 |
 | 导出 | `.lproto` 工程文件（zip：manifest + project + assets，可再次编辑）；离线 HTML 演示包（zip：index.html + runtime.js + project.json + assets，`file://` 双击可用、零网络请求、空项目约 75KB）；**HTML 静态草图**（单文件 .html，零脚本，全部页面按各自设备外壳渲染 + 内联图片 + 交互注释，可直接截图或交给 AI / 开发做高保真）；当前页 PNG（画板 × 2 倍，不含选中框与辅助线） |
@@ -83,10 +86,10 @@ src/
 ├─ domain/              纯领域模型（零 UI 依赖）：types、zod schema 校验、版本迁移、factory（含 3 套模板）、queries、commands（命令模式撤销重做单元）
 ├─ store/               Zustand：editorStore（唯一写入入口 dispatch）、historyStore（patch 栈 / 合并 / 100 上限）、selectors
 ├─ canvas/              Canvas、LayerView、SelectionBox、SmartGuides、coords（坐标换算）、snapping（吸附算法）
-├─ components/          catalog（组件元数据唯一真源）与 renderers（9 类纯展示渲染器 + lofi 主题）
+├─ components/          catalog（42 类组件元数据唯一真源）与 renderers（渲染器 + 状态视觉 + Token 感知 + lofi 主题）
 ├─ panels/              ComponentPanel、PageTree、InspectorPanel、InteractionPanel
-├─ runtime/             预览运行时：interpret（纯函数状态机）、PreviewApp、PreviewOverlay、frame.css、runtime-entry（离线包入口）
-├─ storage/             StorageAdapter 接口 + idbAdapter / fileAdapter / memoryAdapter
+├─ runtime/             预览运行时：interpret（纯函数状态机）、PreviewApp（含预设交互状态）、PreviewOverlay、frame.css、runtime-entry（离线包入口）
+├─ storage/             StorageAdapter 接口 + idbAdapter / fileAdapter / memoryAdapter + componentLibrary（自定义组件 / 收藏 / 组件包）
 ├─ exporter/            lproto（.lproto 打包/解析）、offlineBundle（离线包）、png、download
 ├─ ui/                  原子组件与工具：Button、IconButton、NumberField、ColorField、Field、Dialog、Toast、format
 ├─ main.tsx / index.css 入口与 Tailwind 样式
@@ -118,14 +121,15 @@ assets/<id>     原始二进制图片资源
 
 ## 六、测试与构建
 
-- 单测：`npm run test` → 9 个测试文件、119 条用例全部通过（v1.1 新增 `tests/responsive.test.ts` 16 条：设备常量、适配规则、页面/工程适配、设备切换命令撤销），覆盖
+- 单测：`npm run test` → 10 个测试文件、131 条用例全部通过（`tests/upgrade.test.tsx` 12 条覆盖 42 类组件与状态变体、图标搜索与 ERP 图标、Token 命令与渲染、自定义组件库 / 收藏 / 组件包校验、页面模板、预览预设交互；v1.1 `tests/responsive.test.ts` 16 条覆盖设备适配），覆盖
   - 校验规则（合法示例、缺 pages、版本 2.0、301 图层、悬空交互剔除与警告文案、资源缺失警告、重复交互后者覆盖）；
   - 吸附（6px 内吸附 / 超出不吸附 / 多候选取最近 / 阈值 6/scale / 辅助线范围）；坐标换算（互逆、缩放不动点、范围 [0.1, 4]）；
   - 解释器（4 种动作全路径、空栈安全、非法 target 返回原 state、点击命中穿透）；
   - Store（dispatch 唯一写入、undo/redo、拖拽合并为一步、合并组逆操作、100 上限、redo 清空、页面删除级联、页面排序）；
   - 存储（memoryAdapter 往返一致、第 11 条快照淘汰最旧、IDB 事务半写失败整体回滚、临时键写入序列）；
   - 导出（`.lproto` 往返深度一致含图片 base64、文件名规则、50MB 限制、损坏 / 版本过高 / 缺少 assetMeta 的兼容、离线包结构与转义）；
-  - 组件（9 类渲染器、lofi 不改数据、PreviewApp 跳转 / 弹窗 / 遮罩 / 设备外壳 / Esc 退出）。
+  - 组件（组件渲染、lofi 不改数据、PreviewApp 跳转 / 弹窗 / 遮罩 / 设备外壳 / Esc 退出、预设交互 Tab / 折叠 / 弹窗 / 开关）；
+  - 整改升级（42 类组件与状态、Token 解析与撤销、自定义组件与组件包往返/非法校验、登录/列表/表单模板）。
 - 浏览器端已实际冒烟验证（Chromium）：新建三种画板、拖入 9 类组件、选择 / 框选 / 拖动吸附 / 缩放 / 层级 / 剪贴板 / 全选 / 微调、lofi 切换、属性面板全部控件（含图片上传）、交互面板 4 种动作与目标过滤、页面树新增 / 重命名 / 拖拽排序 / 级联删除、预览全流程、保存刷新重开、快照回滚、三种导出、`.lproto` 导入与损坏 / 版本 / 超限 / 悬空交互提示、离线包在 `file://` 下完整流程与带图片工程渲染（零控制台错误、零外部请求）。
 
 已知限制（与手册范围一致或明确取舍）：

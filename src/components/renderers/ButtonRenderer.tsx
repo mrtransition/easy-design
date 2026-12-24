@@ -1,18 +1,25 @@
 import type { CSSProperties } from 'react';
+import { DEFAULT_TOKENS } from '../../domain/tokens';
+import { Spinner } from './state';
 import { borderOf, justifyOf, resolveStyle } from './theme';
 import type { RendererProps } from './types';
 
-export function ButtonRenderer({ layer, styleMode }: RendererProps) {
+export function ButtonRenderer({ layer, styleMode, tokens }: RendererProps) {
   const s = resolveStyle(layer.style, styleMode);
+  const t = tokens ?? DEFAULT_TOKENS;
+  const disabled = layer.props.disabled === true;
+  const loading = layer.props.loading === true;
+  const inactive = disabled || loading;
   const style: CSSProperties = {
     width: '100%',
     height: '100%',
     display: 'flex',
     alignItems: 'center',
     justifyContent: justifyOf(s.textAlign),
-    background: s.fill ?? 'transparent',
-    color: s.color,
-    border: borderOf(s),
+    gap: 6,
+    background: s.lofi ? s.fill : inactive ? t.colors.background : s.fill,
+    color: s.lofi ? s.color : inactive ? t.colors.textSecondary : s.color,
+    border: s.lofi ? borderOf(s) : inactive ? 'none' : borderOf(s),
     borderRadius: s.radius,
     fontFamily: s.fontFamily,
     fontSize: s.fontSize,
@@ -21,10 +28,14 @@ export function ButtonRenderer({ layer, styleMode }: RendererProps) {
     boxSizing: 'border-box',
     overflow: 'hidden',
     whiteSpace: 'nowrap',
+    cursor: disabled ? 'not-allowed' : loading ? 'progress' : undefined,
   };
   return (
     <div style={style}>
-      <span style={{ width: '100%', textAlign: s.textAlign, overflow: 'hidden', textOverflow: 'ellipsis' }}>{s.text}</span>
+      {loading ? <Spinner size={Math.max(10, Math.min(14, s.fontSize))} color="currentColor" /> : null}
+      <span style={{ width: '100%', textAlign: s.textAlign, overflow: 'hidden', textOverflow: 'ellipsis' }}>
+        {s.text}
+      </span>
     </div>
   );
 }

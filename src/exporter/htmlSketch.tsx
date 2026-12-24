@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { LayerRenderer } from '../components/renderers';
 import { DEVICE_LABELS, deviceOfPage } from '../domain/responsive';
+import { tokensOf } from '../domain/tokens';
 import type { Action, DeviceKind, Layer, Page, Project, ProjectFile } from '../domain/types';
 import { dateStamp, sanitizeFileName } from './lproto';
 import { escapeHtml } from './offlineBundle';
@@ -60,7 +61,7 @@ function actionText(action: Action, pages: Page[]): string {
 function renderLayer(layer: Layer, styleMode: Project['styleMode'], file: ProjectFile): string {
   if (!layer.visible) return '';
   const content = renderToStaticMarkup(
-    <LayerRenderer layer={layer} styleMode={styleMode} assets={file.assets} />,
+    <LayerRenderer layer={layer} styleMode={styleMode} assets={file.assets} tokens={tokensOf(file.project)} />,
   );
   const opacity = Math.max(0, Math.min(1, (layer.style.opacity ?? 100) / 100));
   const attrs = [

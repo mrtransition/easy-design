@@ -26,3 +26,4 @@ export {
   createChangePageDeviceCommand,
   createSetStyleModeCommand,
 } from './pageOps';
+export { createUpdateTokensCommand } from './tokens';

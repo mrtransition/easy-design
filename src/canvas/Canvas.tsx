@@ -4,6 +4,7 @@ import type { PointerEvent as ReactPointerEvent } from 'react';
 import { cn } from '../ui/cn';
 import { createMoveLayersCommand, createUpdateLayerCommand } from '../domain/commands/registry';
 import { layersInRect } from '../domain/queries';
+import { tokensOf } from '../domain/tokens';
 import type { Layer } from '../domain/types';
 import { useEditorStore } from '../store/editorStore';
 import { selectCurrentPage, selectSelectedLayers, selectStyleMode } from '../store/selectors';
@@ -82,6 +83,7 @@ export function Canvas() {
   const fitNonce = useEditorStore((s) => s.fitNonce);
   const styleMode = useEditorStore(selectStyleMode);
   const selectedLayers = useEditorStore(selectSelectedLayers);
+  const projectTokens = tokensOf(projectFile?.project);
 
   const { setNodeRef, isOver } = useDroppable({ id: CANVAS_DROPPABLE_ID });
 
@@ -437,12 +439,30 @@ export function Canvas() {
       data-testid="canvas-viewport"
       data-over={isOver ? 'true' : undefined}
       className={cn('relative min-w-0 flex-1 select-none overflow-hidden')}
-      style={{ cursor, background: isOver ? '#EAF3FF' : '#F4F5F7', touchAction: 'none' }}
+      style={{
+        cursor,
+        backgroundColor: isOver ? '#EAF3FF' : '#F6F7F9',
+        backgroundImage: isOver ? undefined : 'radial-gradient(rgba(148, 163, 184, 0.35) 1px, transparent 1px)',
+        backgroundSize: '20px 20px',
+        touchAction: 'none',
+      }}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
       onPointerCancel={onPointerCancel}
     >
+      {page ? (
+        <div
+          className="pointer-events-none absolute left-3 top-3 z-10 flex items-center gap-1.5 rounded-md border border-zinc-200/80 bg-white/90 px-2 py-1 text-[11px] text-zinc-500 shadow-sm backdrop-blur"
+          data-testid="canvas-page-badge"
+        >
+          <span className="max-w-[180px] truncate font-medium text-zinc-700">{page.name}</span>
+          <span className="text-zinc-300">·</span>
+          <span className="tabular-nums">
+            {page.artboard.width} × {page.artboard.height}
+          </span>
+        </div>
+      ) : null}
       {page ? (
         <div
           data-testid="canvas-world"
@@ -481,6 +501,7 @@ export function Canvas() {
                     layer={layer}
                     styleMode={styleMode}
                     assets={projectFile?.assets}
+                    tokens={projectTokens}
                     rectOverride={rectOverride}
                     moveDelta={moveDelta}
                   />

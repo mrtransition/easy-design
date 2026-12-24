@@ -10,15 +10,59 @@ export interface ProjectFile {
   assets: Record<AssetId, Asset>; // 图片等二进制资源，离线包内联
 }
 
+export interface DesignTokens {
+  colors: {
+    primary: string;
+    success: string;
+    warning: string;
+    danger: string;
+    text: string;
+    textSecondary: string;
+    border: string;
+    surface: string;
+    background: string;
+  };
+  radius: { sm: number; md: number; lg: number };
+  fontSize: { sm: number; md: number; lg: number };
+}
+
+export type DesignTokensPatch = {
+  colors?: Partial<DesignTokens['colors']>;
+  radius?: Partial<DesignTokens['radius']>;
+  fontSize?: Partial<DesignTokens['fontSize']>;
+};
+
 export interface Project {
   id: string;
   name: string;
   artboardType: ArtboardType;
   styleMode: StyleMode;
+  /** 项目级设计 Token；缺省时使用 DEFAULT_TOKENS */
+  tokens?: DesignTokensPatch;
   createdAt: string; // ISO
   updatedAt: string; // ISO
   pages: Page[]; // 顺序即页面树顺序
   interactions: Interaction[]; // 全局存放，按 sourceLayerId 索引
+}
+
+/** 本地自定义组件（由画布选区另存而来，离线存储在 localStorage） */
+export interface CustomComponentDef {
+  id: string;
+  name: string;
+  category?: string;
+  width: number;
+  height: number;
+  layers: Layer[];
+  createdAt: string;
+}
+
+/** 组件包（JSON）：自定义组件 + 项目 Token，可导入/导出分享 */
+export interface ComponentPackage {
+  format: 'easy-design-components';
+  version: 1;
+  exportedAt: string;
+  components: CustomComponentDef[];
+  tokens?: DesignTokensPatch;
 }
 
 export interface Page {
@@ -40,7 +84,44 @@ export type LayerType =
   | 'list'
   | 'navbar'
   | 'card'
-  | 'icon';
+  | 'icon'
+  // 表单与选择
+  | 'select'
+  | 'textarea'
+  | 'switch'
+  | 'checkbox'
+  | 'radio'
+  | 'date'
+  | 'number'
+  | 'search'
+  // 数据展示
+  | 'table'
+  | 'tabs'
+  | 'tag'
+  | 'avatar'
+  | 'badge'
+  | 'stats'
+  | 'progress'
+  | 'rate'
+  | 'slider'
+  // 导航与反馈
+  | 'breadcrumb'
+  | 'pagination'
+  | 'steps'
+  | 'timeline'
+  | 'bottomTab'
+  | 'sidebar'
+  // 布局与状态
+  | 'collapse'
+  | 'modal'
+  | 'empty'
+  | 'skeleton'
+  | 'alert'
+  | 'divider'
+  | 'carousel'
+  | 'upload'
+  | 'tree'
+  | 'tooltip';
 
 export interface Layer {
   id: string;

@@ -1,4 +1,4 @@
-import { AlignCenter, AlignLeft, AlignRight, ImageUp } from 'lucide-react';
+import { AlignCenter, AlignLeft, AlignRight, ImageUp, Palette, RotateCcw } from 'lucide-react';
 import type { ChangeEvent } from 'react';
 import { COMPONENT_CATALOG } from '../components/catalog';
 import {
@@ -6,10 +6,13 @@ import {
   createUpdateLayerCommand,
   createUpdateLayersCommand,
   createUpdatePageCommand,
+  createUpdateTokensCommand,
 } from '../domain/commands/registry';
 import type { LayerPatch } from '../domain/commands/registry';
 import { createAsset } from '../domain/factory';
 import { DEVICE_LABELS, DEVICE_ORDER, deviceOfPage, nextArtboardForDevice } from '../domain/responsive';
+import { DEFAULT_TOKENS, tokensOf } from '../domain/tokens';
+import type { DesignTokensPatch } from '../domain/types';
 import type { DeviceKind, Layer, LayerStyle, Page } from '../domain/types';
 import { useEditorStore } from '../store/editorStore';
 import { selectCurrentPage, selectSelectedLayers } from '../store/selectors';
@@ -17,6 +20,7 @@ import { Button } from '../ui/Button';
 import { ColorField } from '../ui/ColorField';
 import { cn } from '../ui/cn';
 import { Field } from '../ui/Field';
+import { IconPicker } from '../ui/IconPicker';
 import { NumberField } from '../ui/NumberField';
 import { inputCls, panelSectionCls, selectCls } from '../ui/styles';
 import { toastError, toastSuccess, toastWarning } from '../ui/Toast';
@@ -371,6 +375,26 @@ function PropControls({ layer }: { layer: Layer }) {
           );
         }
         const value = typeof raw === 'string' ? raw : String(meta.defaultProps[f.key] ?? '');
+        if (f.kind === 'icon') {
+          return (
+            <Field key={f.key} label={f.label}>
+              <IconPicker value={value} onChange={(name) => setProp(f.key, name)} />
+            </Field>
+          );
+        }
+        if (f.kind === 'text') {
+          return (
+            <Field key={f.key} label={f.label}>
+              <input
+                className={inputCls}
+                aria-label={f.label}
+                value={value}
+                maxLength={60}
+                onChange={(e) => setProp(f.key, e.target.value)}
+              />
+            </Field>
+          );
+        }
         return (
           <Field key={f.key} label={f.label}>
             <select className={selectCls} aria-label={f.label} value={value} onChange={(e) => setProp(f.key, e.target.value)}>
@@ -556,15 +580,105 @@ function MultiSection({ selected }: { selected: Layer[] }) {
  * 右侧属性面板：无选中显示页面设置；单选按组件类型动态渲染字段；多选只显示共有可编辑字段。
  * 所有修改只经 dispatch(Command) 写入（输入类字段按 500ms 合并为一步撤销）。
  */
+const TOKEN_COLORS: { key: keyof ReturnType<typeof tokensOf>['colors']; label: string }[] = [
+  { key: 'primary', label: '主色' },
+  { key: 'success', label: '成功' },
+  { key: 'warning', label: '警告' },
+  { key: 'danger', label: '危险' },
+  { key: 'text', label: '正文' },
+  { key: 'textSecondary', label: '次要文字' },
+  { key: 'border', label: '边框' },
+  { key: 'surface', label: '表面' },
+  { key: 'background', label: '背景' },
+];
+
+/** 项目级设计 Token：统一修改后所有引用默认色/圆角/字号的图层即时生效（可撤销）。 */
+function TokensSection() {
+  const project = useEditorStore((s) => s.projectFile?.project ?? null);
+  if (!project) return null;
+  const tokens = tokensOf(project);
+  const patch = (next: DesignTokensPatch, key: string): void => {
+    useEditorStore.getState().dispatch(createUpdateTokensCommand(next, { coalesceKey: `tokens:${key}` }));
+  };
+  return (
+    <details className={cn(panelSectionCls, 'group')} data-testid="token-section">
+      <summary className="flex cursor-pointer select-none items-center justify-between text-xs font-semibold text-zinc-500">
+        <span className="flex items-center gap-1.5">
+          <Palette size={13} />
+          设计 Token
+        </span>
+        <span className="text-[10px] font-normal text-zinc-400">颜色 / 圆角 / 字号</span>
+      </summary>
+      <div className="mt-3 space-y-2.5">
+        <p className="text-[11px] font-medium text-zinc-400">颜色</p>
+        {TOKEN_COLORS.map(({ key, label }) => (
+          <Field key={key} label={label} labelWidth={56}>
+            <ColorField
+              ariaLabel={`Token ${label}`}
+              value={tokens.colors[key]}
+              onChange={(v) => patch({ colors: { [key]: v } }, `color-${key}`)}
+            />
+          </Field>
+        ))}
+        <p className="pt-1 text-[11px] font-medium text-zinc-400">圆角</p>
+        <Field label="小 / 中 / 大" labelWidth={56}>
+          {(['sm', 'md', 'lg'] as const).map((k) => (
+            <NumberField
+              key={k}
+              ariaLabel={`Token 圆角 ${k}`}
+              value={tokens.radius[k]}
+              min={0}
+              max={64}
+              step={1}
+              onChange={(v) => patch({ radius: { [k]: v } }, `radius-${k}`)}
+            />
+          ))}
+        </Field>
+        <p className="pt-1 text-[11px] font-medium text-zinc-400">字号</p>
+        <Field label="小 / 中 / 大" labelWidth={56}>
+          {(['sm', 'md', 'lg'] as const).map((k) => (
+            <NumberField
+              key={k}
+              ariaLabel={`Token 字号 ${k}`}
+              value={tokens.fontSize[k]}
+              min={8}
+              max={72}
+              step={1}
+              onChange={(v) => patch({ fontSize: { [k]: v } }, `font-${k}`)}
+            />
+          ))}
+        </Field>
+        <button
+          type="button"
+          className="inline-flex items-center gap-1 text-[11px] text-zinc-500 hover:text-blue-600"
+          onClick={() =>
+            patch(
+              {
+                colors: { ...DEFAULT_TOKENS.colors },
+                radius: { ...DEFAULT_TOKENS.radius },
+                fontSize: { ...DEFAULT_TOKENS.fontSize },
+              },
+              'reset',
+            )
+          }
+        >
+          <RotateCcw size={12} />
+          恢复默认 Token
+        </button>
+      </div>
+    </details>
+  );
+}
+
 export function InspectorPanel() {
   const page = useEditorStore(selectCurrentPage);
   const selected = useEditorStore(selectSelectedLayers);
   const single = selected.length === 1 ? selected[0] : null;
 
   return (
-    <div className="flex flex-col" data-testid="inspector-panel">
-      <header className="flex shrink-0 items-center justify-between border-b border-zinc-200 px-4 py-2.5">
-        <h2 className="text-xs font-semibold tracking-wide text-zinc-500">属性</h2>
+    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto" data-testid="inspector-panel">
+      <header className="sticky top-0 z-10 flex shrink-0 items-center justify-between border-b border-zinc-200 bg-white px-4 py-2.5">
+        <h2 className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">属性</h2>
         {single ? (
           <span className="rounded bg-zinc-100 px-1.5 py-0.5 text-[11px] text-zinc-500">{COMPONENT_CATALOG[single.type].label}</span>
         ) : selected.length > 1 ? (
@@ -577,6 +691,7 @@ export function InspectorPanel() {
       {selected.length === 0 && page ? <PageSection page={page} /> : null}
       {single ? <SingleLayerSection key={single.id} layer={single} /> : null}
       {selected.length > 1 ? <MultiSection selected={selected} /> : null}
+      <TokensSection />
     </div>
   );
 }
