@@ -12,8 +12,7 @@ import { NavbarRenderer } from './NavbarRenderer';
 import { RectRenderer } from './RectRenderer';
 import { TextRenderer } from './TextRenderer';
 import type { RendererProps } from './types';
-import { DEFAULT_TOKENS } from '../../domain/tokens';
-import { resolveLayerTokens } from '../../domain/tokens';
+import { DEFAULT_TOKENS, resolveLayerTokens } from '../../domain/tokens';
 
 /**
  * 图层渲染器入口：按 layer.type 分发。

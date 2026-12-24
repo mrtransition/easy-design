@@ -1,9 +1,8 @@
 import { z } from 'zod';
-import { ERROR_MESSAGES } from './errors';
+import { ERROR_MESSAGES, isRecord } from './errors';
 import type { ErrorCode } from './errors';
 import { CURRENT_SCHEMA_VERSION, migrateToCurrent } from './migration';
 import type { Interaction, ProjectFile } from './types';
-import { isRecord } from './errors';
 
 export const MAX_LAYERS_PER_PAGE = 300;
 

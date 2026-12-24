@@ -221,6 +221,7 @@ describe('整改升级：自定义组件与组件包', () => {
     expect(parsed.components[0].name).toBe('表单字段');
     expect(parsed.components[0].layers[0].type).toBe('input');
     expect(parsed.components[0].id).not.toBe(def.id);
+    expect(parsed.components[0].layers[0].id).not.toBe(layer.id);
     expect(parsed.tokens?.colors?.primary).toBe('#00AA00');
 
     expect(() => parseComponentPackage('{oops')).toThrow('不是有效的 JSON');

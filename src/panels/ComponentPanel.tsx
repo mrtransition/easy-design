@@ -49,6 +49,7 @@ import { createSetStyleModeCommand, createUpdateTokensCommand } from '../domain/
 import { createLayer } from '../domain/factory';
 import { tokensOf } from '../domain/tokens';
 import type { CustomComponentDef, DesignTokens, Layer, StyleMode } from '../domain/types';
+import { downloadBlob } from '../exporter/download';
 import {
   addCustomComponent,
   buildComponentPackage,
@@ -62,7 +63,6 @@ import {
 import { useEditorStore } from '../store/editorStore';
 import { selectCurrentPage, selectSelectedLayers, selectStyleMode } from '../store/selectors';
 import { toastError, toastSuccess, toastWarning } from '../ui/Toast';
-import { downloadBlob } from '../exporter/download';
 
 const ICONS: Record<string, LucideIcon> = {
   Square,
@@ -377,8 +377,7 @@ export function ComponentPanel() {
       const { components, tokens: importedTokens } = parseComponentPackage(text);
       let added = 0;
       for (const c of components) {
-        if (c.layers.length === 0) continue;
-        addCustomComponent({ ...c });
+        addCustomComponent(c);
         added += 1;
       }
       if (importedTokens) {
