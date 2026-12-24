@@ -1,6 +1,6 @@
 import { Star } from 'lucide-react';
 import { DEFAULT_TOKENS } from '../../domain/tokens';
-import { LOFI_INK, borderOf, resolveStyle } from './theme';
+import { LOFI_INK, borderOf, parseItems, parseList, resolveStyle } from './theme';
 import type { RendererProps } from './types';
 
 function toInt(value: unknown, fallback: number, min: number, max: number): number {
@@ -12,11 +12,30 @@ function toNum(value: unknown, fallback: number): number {
   return typeof value === 'number' && Number.isFinite(value) ? value : fallback;
 }
 
+function parseWeights(value: unknown, count: number): number[] {
+  const items = parseList(value);
+  return Array.from({ length: count }, (_, i) => {
+    const n = Number(items[i]);
+    return Number.isFinite(n) && n > 0 ? Math.max(0.3, Math.min(8, n)) : 1;
+  });
+}
+
 export function TableRenderer({ layer, styleMode, tokens }: RendererProps) {
   const s = resolveStyle(layer.style, styleMode);
   const t = tokens ?? DEFAULT_TOKENS;
   const columns = toInt(layer.props.columns, 3, 2, 8);
   const rows = toInt(layer.props.rows, 4, 2, 10);
+  const rowHeight = toInt(layer.props.rowHeight, 34, 24, 64);
+  const headerList = parseList(layer.props.headers);
+  const effectiveHeaders = headerList.length > 0 ? headerList : parseList(layer.props.labels);
+  const headers = parseItems(effectiveHeaders, columns, '列');
+  const actions = parseList(layer.props.actions);
+  const hasActions = actions.length > 0;
+  const actionCol = columns - 1;
+  const hasColumnWidths = parseList(layer.props.columnWidths).length > 0;
+  const weights = hasColumnWidths
+    ? parseWeights(layer.props.columnWidths, columns)
+    : Array.from({ length: columns }, (_, c) => (hasActions && c === actionCol ? 1.6 : 1));
   const headerBg =
     typeof layer.props.headerBg === 'string'
       ? layer.props.headerBg
@@ -27,14 +46,16 @@ export function TableRenderer({ layer, styleMode, tokens }: RendererProps) {
   const softLine = s.lofi ? LOFI_INK : '#EEF0F3';
   const headerColor = s.lofi ? LOFI_INK : t.colors.textSecondary;
   const cellColor = s.lofi ? LOFI_INK : t.colors.textSecondary;
+  const actionColor = s.lofi ? LOFI_INK : t.colors.primary;
 
   const header = (
     <div style={{ display: 'flex', background: headerBg, borderBottom: `1px solid ${softLine}` }}>
       {Array.from({ length: columns }, (_, c) => (
         <div
           key={c}
+          data-table-header={c}
           style={{
-            flex: 1,
+            flex: weights[c],
             minWidth: 0,
             padding: '8px 10px',
             fontSize: 12,
@@ -46,34 +67,47 @@ export function TableRenderer({ layer, styleMode, tokens }: RendererProps) {
             textOverflow: 'ellipsis',
           }}
         >
-          列 {c + 1}
+          {hasActions && c === actionCol && !effectiveHeaders[c] ? '操作' : headers[c]}
         </div>
       ))}
     </div>
   );
 
   const body = Array.from({ length: rows }, (_, r) => (
-    <div key={r} style={{ display: 'flex', borderBottom: r < rows - 1 ? `1px solid ${softLine}` : 'none' }}>
+    <div key={r} data-row-index={r} style={{ display: 'flex', borderBottom: r < rows - 1 ? `1px solid ${softLine}` : 'none' }}>
       {Array.from({ length: columns }, (_, c) => (
         <div
           key={c}
           style={{
-            flex: 1,
+            flex: weights[c],
             minWidth: 0,
-            height: 34,
+            height: rowHeight,
             padding: '0 10px',
             display: 'flex',
             alignItems: 'center',
+            gap: 10,
             fontSize: 12,
-            color: cellColor,
+            color: hasActions && c === actionCol ? actionColor : cellColor,
             borderRight: c < columns - 1 ? `1px solid ${softLine}` : 'none',
             overflow: 'hidden',
             whiteSpace: 'nowrap',
             textOverflow: 'ellipsis',
-            background: r === 0 && c === 0 && !s.lofi ? 'transparent' : undefined,
           }}
         >
-          {r * columns + c + 1}
+          {hasActions && c === actionCol ? (
+            actions.slice(0, 3).map((label, i) => (
+              <span
+                key={i}
+                data-action-index={i}
+                data-action-label={label}
+                style={{ cursor: 'pointer', flexShrink: 0, fontWeight: 500, color: actionColor }}
+              >
+                {label}
+              </span>
+            ))
+          ) : (
+            r * columns + c + 1
+          )}
         </div>
       ))}
     </div>
@@ -103,6 +137,7 @@ export function TabsRenderer({ layer, styleMode, tokens }: RendererProps) {
   const s = resolveStyle(layer.style, styleMode);
   const t = tokens ?? DEFAULT_TOKENS;
   const items = toInt(layer.props.items, 3, 2, 6);
+  const labels = parseItems(layer.props.labels, items, '标签');
   const active = Math.min(toInt(layer.props.activeIndex, 0, 0, 5), items - 1);
   const primary = s.lofi ? LOFI_INK : t.colors.primary;
   const idle = s.lofi ? LOFI_INK : t.colors.textSecondary;
@@ -141,7 +176,7 @@ export function TabsRenderer({ layer, styleMode, tokens }: RendererProps) {
               textOverflow: 'ellipsis',
             }}
           >
-            标签 {i + 1}
+            {labels[i]}
           </div>
         );
       })}

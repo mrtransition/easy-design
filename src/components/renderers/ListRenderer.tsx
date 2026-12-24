@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react';
-import { borderOf, LOFI_INK, resolveStyle } from './theme';
+import { borderOf, LOFI_INK, parseItems, resolveStyle } from './theme';
 import type { RendererProps } from './types';
 
 function toInt(value: unknown, fallback: number, min: number, max: number): number {
@@ -10,6 +10,7 @@ function toInt(value: unknown, fallback: number, min: number, max: number): numb
 export function ListRenderer({ layer, styleMode }: RendererProps) {
   const s = resolveStyle(layer.style, styleMode);
   const itemCount = toInt(layer.props.itemCount, 4, 3, 10);
+  const labels = parseItems(layer.props.labels, itemCount, '列表项');
   const itemHeight = toInt(layer.props.itemHeight, 44, 24, 200);
   const showDivider = layer.props.showDivider !== false;
   const avatar = Math.max(12, Math.min(32, itemHeight - 12));
@@ -62,8 +63,19 @@ export function ListRenderer({ layer, styleMode }: RendererProps) {
               flexShrink: 0,
             }}
           />
-          <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0 }}>
-            <div style={bar(`${60 - (i % 3) * 10}%`)} />
+          <div style={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 4, minWidth: 0, overflow: 'hidden' }}>
+            <div
+              style={{
+                fontSize: Math.max(11, Math.min(14, Math.round(itemHeight * 0.3))),
+                fontWeight: 500,
+                color: s.lofi ? LOFI_INK : '#1D2129',
+                whiteSpace: 'nowrap',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+              }}
+            >
+              {labels[i]}
+            </div>
             <div style={bar(`${34 + (i % 2) * 12}%`)} />
           </div>
         </div>

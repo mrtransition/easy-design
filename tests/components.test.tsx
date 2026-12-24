@@ -352,4 +352,72 @@ describe('T09 预览运行时（PreviewApp）', () => {
     expect(onExit).toHaveBeenCalledTimes(1);
     unmount();
   });
+
+  it('表格支持自定义列标题、列宽权重与末列操作按钮', () => {
+    const layer = createLayer('table', {
+      props: {
+        columns: 4,
+        rows: 3,
+        rowHeight: 40,
+        headers: '订单号,客户,状态,操作',
+        actions: '编辑,删除',
+        columnWidths: '2,2,1,1.4',
+      },
+    });
+    const { container, unmount } = render(<LayerView layer={layer} styleMode="hifi" assets={{}} />);
+    const heads = Array.from(container.querySelectorAll('[data-table-header]')).map((el) => el.textContent);
+    expect(heads).toEqual(['订单号', '客户', '状态', '操作']);
+    expect(container.querySelectorAll('[data-row-index]')).toHaveLength(3);
+    const actions = container.querySelectorAll('[data-action-index]');
+    expect(actions).toHaveLength(6); // 3 行 × 2 个操作
+    expect(actions[0].textContent).toBe('编辑');
+    expect(actions[1].textContent).toBe('删除');
+    const firstCell = container.querySelector('[data-row-index="0"] > div') as HTMLElement;
+    expect(firstCell.style.height).toBe('40px');
+    expect(firstCell.style.flexGrow).toBe('2');
+    unmount();
+  });
+
+  it('操作列缺省标题为「操作」，未设置 actions 时保持占位内容', () => {
+    const layer = createLayer('table', { props: { columns: 3, rows: 2, actions: '查看' } });
+    const { container } = render(<LayerView layer={layer} styleMode="lofi" assets={{}} />);
+    const heads = Array.from(container.querySelectorAll('[data-table-header]')).map((el) => el.textContent);
+    expect(heads).toEqual(['列 1', '列 2', '操作']);
+    expect(container.querySelectorAll('[data-action-index]')).toHaveLength(2);
+
+    const plain = createLayer('table');
+    const r2 = render(<LayerView layer={plain} styleMode="hifi" assets={{}} />);
+    expect(r2.container.textContent).toContain('1');
+    expect(r2.container.querySelectorAll('[data-action-index]')).toHaveLength(0);
+    r2.unmount();
+  });
+
+  it('统一 labels 内容模型：11 类列表型组件可配置文案，缺省保持占位', () => {
+    const cases: { type: LayerType; props: Record<string, unknown>; labels: string[] }[] = [
+      { type: 'list', props: { itemCount: 2 }, labels: ['订单 A', '订单 B'] },
+      { type: 'tabs', props: { items: 2 }, labels: ['待付款', '待发货'] },
+      { type: 'bottomTab', props: { items: 2 }, labels: ['首页', '我的'] },
+      { type: 'sidebar', props: { items: 2 }, labels: ['仪表盘', '订单管理'] },
+      { type: 'breadcrumb', props: { items: 2 }, labels: ['首页', '订单详情'] },
+      { type: 'steps', props: { steps: 2 }, labels: ['提交', '审核'] },
+      { type: 'timeline', props: { items: 2 }, labels: ['创建工单', '分配处理人'] },
+      { type: 'select', props: { selectedIndex: 1 }, labels: ['上海'] },
+      { type: 'carousel', props: { slides: 2 }, labels: ['活动一'] },
+      { type: 'tree', props: { depth: 1 }, labels: ['根目录', '子节点', '叶子'] },
+      { type: 'table', props: { columns: 2, rows: 2 }, labels: ['名称', '状态'] },
+    ];
+    for (const c of cases) {
+      const layer = createLayer(c.type, { props: { ...c.props, labels: c.labels.join(',') } });
+      const { container, unmount } = render(<LayerView layer={layer} styleMode="hifi" assets={{}} />);
+      for (const label of c.labels.slice(0, c.type === 'tree' ? 3 : c.labels.length)) {
+        expect(container.textContent, `type=${c.type} label=${label}`).toContain(label);
+      }
+      unmount();
+    }
+    // 未配置 labels 时仍保持原有占位与默认文案
+    const defaultBottomTab = createLayer('bottomTab');
+    const { container, unmount } = render(<LayerView layer={defaultBottomTab} styleMode="hifi" assets={{}} />);
+    expect(container.textContent).toContain('首页');
+    unmount();
+  });
 });

@@ -21,6 +21,8 @@ import { IconPicker } from '../src/ui/IconPicker';
 import {
   addCustomComponent,
   buildComponentPackage,
+  findDuplicateCustomComponents,
+  importCustomComponents,
   listCustomComponents,
   listFavorites,
   parseComponentPackage,
@@ -229,6 +231,56 @@ describe('整改升级：自定义组件与组件包', () => {
     expect(() =>
       parseComponentPackage(JSON.stringify({ format: 'easy-design-components', version: 1, components: [{ name: 'x', layers: [{ id: 1 }] }] })),
     ).toThrow('非法图层');
+  });
+
+  it('组件包导入保留自定义组件分组，缺省回退「自定义」', () => {
+    const layer = createLayer('button', { name: '提交' });
+    const text = JSON.stringify({
+      format: 'easy-design-components',
+      version: 1,
+      components: [
+        { name: '表单按钮', category: ' 表单组件 ', width: 120, height: 40, layers: [layer] },
+        { name: '无分组组件', category: '   ', width: 120, height: 40, layers: [layer] },
+        { name: '缺省分组组件', width: 120, height: 40, layers: [layer] },
+      ],
+    });
+    const parsed = parseComponentPackage(text);
+    expect(parsed.components.map((c) => c.category)).toEqual(['表单组件', '自定义', '自定义']);
+    addCustomComponent(parsed.components[0]);
+    expect(listCustomComponents().some((c) => c.category === '表单组件')).toBe(true);
+  });
+
+  it('组件包重复导入可按同分组同名检测并覆盖 / 跳过 / 保留两份', () => {
+    const layer = createLayer('button', { name: '提交' });
+    const local = addCustomComponent({ name: '表单按钮', category: '表单', width: 100, height: 40, layers: [layer] });
+    const pkgText = JSON.stringify({
+      format: 'easy-design-components',
+      version: 1,
+      components: [
+        { name: '表单按钮', category: '表单', width: 240, height: 48, layers: [layer] },
+        { name: '表单按钮', category: '后台', width: 120, height: 40, layers: [layer] },
+        { name: '新按钮', category: '表单', width: 120, height: 40, layers: [layer] },
+      ],
+    });
+    const parsed = parseComponentPackage(pkgText);
+    expect(findDuplicateCustomComponents(parsed.components)).toHaveLength(1);
+    expect(findDuplicateCustomComponents(parsed.components)[0].name).toBe('表单按钮');
+
+    const skipped = importCustomComponents(parsed.components, 'skip');
+    expect(skipped.map((c) => c.name)).toEqual(['表单按钮', '新按钮']);
+    expect(listCustomComponents()).toHaveLength(3);
+    expect(listCustomComponents().find((c) => c.id === local.id)?.width).toBe(100);
+
+    const overwritten = importCustomComponents(parsed.components, 'overwrite');
+    expect(overwritten).toHaveLength(3);
+    const replaced = listCustomComponents().find((c) => c.id === local.id);
+    expect(replaced?.width).toBe(240);
+    expect(replaced?.category).toBe('表单');
+
+    const kept = importCustomComponents([parsed.components[0]], 'keep');
+    expect(kept[0].id).not.toBe(local.id);
+    expect(listCustomComponents()).toHaveLength(4);
+    expect(listCustomComponents().filter((c) => c.name === '表单按钮' && c.category === '表单')).toHaveLength(2);
   });
 });
 

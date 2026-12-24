@@ -1,7 +1,7 @@
 import { Calendar, Check, ChevronDown, Minus, Plus, Search } from 'lucide-react';
 import type { CSSProperties } from 'react';
 import { ErrorIcon, fieldState } from './state';
-import { LOFI_INK, resolveStyle } from './theme';
+import { LOFI_INK, parseList, resolveStyle } from './theme';
 import type { RendererProps } from './types';
 
 function toBool(value: unknown, fallback: boolean): boolean {
@@ -16,6 +16,8 @@ function toInt(value: unknown, fallback: number, min: number, max: number): numb
 export function SelectRenderer({ layer, styleMode, tokens }: RendererProps) {
   const s = resolveStyle(layer.style, styleMode);
   const fs = fieldState(s, { disabled: layer.props.disabled === true, error: layer.props.error === true, tokens });
+  const options = parseList(layer.props.labels);
+  const selected = options[Math.max(0, Math.min(parseInt(String(layer.props.selectedIndex ?? 0), 10) || 0, options.length - 1))];
   const color = fs.error ? fs.t.colors.danger : fs.disabled ? fs.t.colors.textSecondary : s.lofi ? LOFI_INK : s.color;
   return (
     <div
@@ -39,7 +41,7 @@ export function SelectRenderer({ layer, styleMode, tokens }: RendererProps) {
       }}
     >
       <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis' }}>
-        {s.placeholder || '请选择'}
+        {selected ?? (s.placeholder || '请选择')}
       </span>
       <ErrorIcon show={fs.error} color={fs.t.colors.danger} />
       <ChevronDown size={14} color={color} style={{ flexShrink: 0 }} />

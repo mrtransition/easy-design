@@ -1,6 +1,6 @@
 import { AlertTriangle, Images, Inbox, Minus, Plus, Upload, X } from 'lucide-react';
 import { DEFAULT_TOKENS } from '../../domain/tokens';
-import { LOFI_INK, borderOf, resolveStyle } from './theme';
+import { LOFI_INK, borderOf, parseItems, resolveStyle } from './theme';
 import type { RendererProps } from './types';
 
 function toInt(value: unknown, fallback: number, min: number, max: number): number {
@@ -286,6 +286,8 @@ export function CarouselRenderer({ layer, styleMode, tokens }: RendererProps) {
   const s = resolveStyle(layer.style, styleMode);
   const t = tokens ?? DEFAULT_TOKENS;
   const slides = toInt(layer.props.slides, 3, 2, 6);
+  const active = Math.min(Math.max(0, Math.round(Number(layer.props.activeIndex ?? 0) || 0)), slides - 1);
+  const labels = parseItems(layer.props.labels, slides, '轮播图');
   const primary = s.lofi ? LOFI_INK : t.colors.primary;
   return (
     <div
@@ -318,7 +320,7 @@ export function CarouselRenderer({ layer, styleMode, tokens }: RendererProps) {
         }}
       >
         <Images size={22} color={s.lofi ? LOFI_INK : '#C9CDD4'} />
-        <span style={{ marginLeft: 6 }}>第 1 / {slides} 页</span>
+        <span style={{ marginLeft: 6 }}>{labels[active]}</span>
       </div>
       <div style={{ display: 'flex', justifyContent: 'center', gap: 6, padding: '0 12px 12px' }}>
         {Array.from({ length: slides }, (_, i) => (
@@ -371,7 +373,9 @@ export function TreeRenderer({ layer, styleMode, tokens }: RendererProps) {
   const s = resolveStyle(layer.style, styleMode);
   const t = tokens ?? DEFAULT_TOKENS;
   const depth = toInt(layer.props.depth, 2, 1, 4);
-  const rows = Array.from({ length: 2 + depth }, (_, i) => i);
+  const rowCount = 2 + depth;
+  const labels = parseItems(layer.props.labels, rowCount, '节点');
+  const rows = Array.from({ length: rowCount }, (_, i) => i);
   const textColor = s.lofi ? LOFI_INK : t.colors.textSecondary;
   return (
     <div
@@ -390,7 +394,7 @@ export function TreeRenderer({ layer, styleMode, tokens }: RendererProps) {
         <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 6, height: 26, fontSize: 13, color: textColor }}>
           <span style={{ width: 8 + i * 14, flexShrink: 0 }} />
           <span style={{ color: s.lofi ? LOFI_INK : t.colors.textSecondary }}>▸</span>
-          <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>节点 {i + 1}</span>
+          <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{labels[i]}</span>
         </div>
       ))}
     </div>

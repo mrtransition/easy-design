@@ -389,7 +389,7 @@ function PropControls({ layer }: { layer: Layer }) {
                 className={inputCls}
                 aria-label={f.label}
                 value={value}
-                maxLength={60}
+                maxLength={120}
                 onChange={(e) => setProp(f.key, e.target.value)}
               />
             </Field>

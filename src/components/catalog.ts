@@ -240,6 +240,7 @@ export const COMPONENT_CATALOG: Record<LayerType, ComponentMeta> = {
     styleKeys: ['fill', 'stroke', 'strokeWidth', 'radius', 'opacity'],
     defaultProps: { itemCount: 4, itemHeight: 44, showDivider: true },
     propFields: [
+      { key: 'labels', label: '列表项文案（逗号分隔）', kind: 'text' },
       { key: 'itemCount', label: '列表项数', kind: 'number', min: 3, max: 10, step: 1 },
       { key: 'itemHeight', label: '每项高度', kind: 'number', min: 24, max: 200, step: 1 },
       { key: 'showDivider', label: '显示分割线', kind: 'boolean' },
@@ -319,6 +320,8 @@ export const COMPONENT_CATALOG: Record<LayerType, ComponentMeta> = {
     styleKeys: ['placeholder', 'fill', 'stroke', 'strokeWidth', 'radius', 'color', 'opacity'],
     defaultProps: { placeholder: '请选择', disabled: false, error: false },
     propFields: [
+      { key: 'labels', label: '下拉选项（逗号分隔）', kind: 'text' },
+      { key: 'selectedIndex', label: '默认选中序号', kind: 'number', min: 0, max: 20, step: 1 },
       { key: 'disabled', label: '禁用', kind: 'boolean' },
       { key: 'error', label: '错误状态', kind: 'boolean' },
     ],
@@ -431,10 +434,22 @@ export const COMPONENT_CATALOG: Record<LayerType, ComponentMeta> = {
     defaultSize: { width: 320, height: 200 },
     defaultStyle: { fill: '#FFFFFF', stroke: '#E5E6EB', strokeWidth: 1, radius: 8, opacity: 100 },
     styleKeys: ['fill', 'stroke', 'strokeWidth', 'radius', 'opacity'],
-    defaultProps: { columns: 3, rows: 4, headerBg: '#F7F8FA' },
+    defaultProps: {
+      columns: 3,
+      rows: 4,
+      headerBg: '#F7F8FA',
+      headers: '',
+      actions: '',
+      columnWidths: '',
+      rowHeight: 34,
+    },
     propFields: [
       { key: 'columns', label: '列数', kind: 'number', min: 2, max: 8, step: 1 },
       { key: 'rows', label: '数据行数', kind: 'number', min: 2, max: 10, step: 1 },
+      { key: 'rowHeight', label: '行高', kind: 'number', min: 24, max: 64, step: 2 },
+      { key: 'headers', label: '列标题（逗号分隔，兼容 labels）', kind: 'text' },
+      { key: 'actions', label: '操作列按钮（逗号分隔，末列生效）', kind: 'text' },
+      { key: 'columnWidths', label: '列宽权重（逗号分隔，如 2,2,1,1.2）', kind: 'text' },
     ],
     category: '数据',
   },
@@ -447,6 +462,7 @@ export const COMPONENT_CATALOG: Record<LayerType, ComponentMeta> = {
     styleKeys: ['fill', 'stroke', 'strokeWidth', 'opacity'],
     defaultProps: { items: 3, activeIndex: 0 },
     propFields: [
+      { key: 'labels', label: '标签文案（逗号分隔）', kind: 'text' },
       { key: 'items', label: '标签数', kind: 'number', min: 2, max: 6, step: 1 },
       { key: 'activeIndex', label: '当前项', kind: 'number', min: 0, max: 5, step: 1 },
     ],
@@ -548,7 +564,10 @@ export const COMPONENT_CATALOG: Record<LayerType, ComponentMeta> = {
     defaultStyle: { color: '#4E5969', opacity: 100 },
     styleKeys: ['color', 'opacity'],
     defaultProps: { items: 3 },
-    propFields: [{ key: 'items', label: '层级数', kind: 'number', min: 2, max: 6, step: 1 }],
+    propFields: [
+      { key: 'labels', label: '层级文案（逗号分隔）', kind: 'text' },
+      { key: 'items', label: '层级数', kind: 'number', min: 2, max: 6, step: 1 },
+    ],
     category: '导航',
   },
   pagination: {
@@ -574,6 +593,7 @@ export const COMPONENT_CATALOG: Record<LayerType, ComponentMeta> = {
     styleKeys: ['fill', 'stroke', 'strokeWidth', 'opacity'],
     defaultProps: { steps: 3, current: 1 },
     propFields: [
+      { key: 'labels', label: '步骤文案（逗号分隔）', kind: 'text' },
       { key: 'steps', label: '步骤数', kind: 'number', min: 2, max: 6, step: 1 },
       { key: 'current', label: '当前步', kind: 'number', min: 0, max: 6, step: 1 },
     ],
@@ -587,7 +607,10 @@ export const COMPONENT_CATALOG: Record<LayerType, ComponentMeta> = {
     defaultStyle: { fill: '#FFFFFF', stroke: '#E5E6EB', strokeWidth: 1, radius: 8, opacity: 100 },
     styleKeys: ['fill', 'stroke', 'strokeWidth', 'radius', 'opacity'],
     defaultProps: { items: 3 },
-    propFields: [{ key: 'items', label: '节点数', kind: 'number', min: 2, max: 6, step: 1 }],
+    propFields: [
+      { key: 'labels', label: '节点文案（逗号分隔）', kind: 'text' },
+      { key: 'items', label: '节点数', kind: 'number', min: 2, max: 6, step: 1 },
+    ],
     category: '导航',
   },
   bottomTab: {
@@ -599,6 +622,7 @@ export const COMPONENT_CATALOG: Record<LayerType, ComponentMeta> = {
     styleKeys: ['fill', 'stroke', 'strokeWidth', 'color', 'opacity'],
     defaultProps: { items: 4, activeIndex: 0, platform: 'ios' },
     propFields: [
+      { key: 'labels', label: '标签文案（逗号分隔）', kind: 'text' },
       { key: 'items', label: '标签数', kind: 'number', min: 2, max: 5, step: 1 },
       { key: 'activeIndex', label: '激活标签', kind: 'number', min: 0, max: 4, step: 1 },
       {
@@ -624,6 +648,7 @@ export const COMPONENT_CATALOG: Record<LayerType, ComponentMeta> = {
     defaultProps: { items: 5, activeIndex: 0, platform: 'web', title: '导航菜单' },
     propFields: [
       { key: 'title', label: '标题', kind: 'text' },
+      { key: 'labels', label: '菜单文案（逗号分隔）', kind: 'text' },
       { key: 'items', label: '菜单项数', kind: 'number', min: 2, max: 8, step: 1 },
       { key: 'activeIndex', label: '激活项', kind: 'number', min: 0, max: 7, step: 1 },
       {
@@ -741,7 +766,11 @@ export const COMPONENT_CATALOG: Record<LayerType, ComponentMeta> = {
     defaultStyle: { fill: '#F5F7FA', radius: 8, opacity: 100 },
     styleKeys: ['fill', 'radius', 'opacity'],
     defaultProps: { slides: 3 },
-    propFields: [{ key: 'slides', label: '页数', kind: 'number', min: 2, max: 6, step: 1 }],
+    propFields: [
+      { key: 'labels', label: '轮播文案（逗号分隔）', kind: 'text' },
+      { key: 'slides', label: '页数', kind: 'number', min: 2, max: 6, step: 1 },
+      { key: 'activeIndex', label: '当前页', kind: 'number', min: 0, max: 5, step: 1 },
+    ],
     category: '反馈',
   },
   upload: {
@@ -763,7 +792,10 @@ export const COMPONENT_CATALOG: Record<LayerType, ComponentMeta> = {
     defaultStyle: { fill: '#FFFFFF', stroke: '#E5E6EB', strokeWidth: 1, radius: 8, opacity: 100 },
     styleKeys: ['fill', 'stroke', 'strokeWidth', 'radius', 'opacity'],
     defaultProps: { depth: 2 },
-    propFields: [{ key: 'depth', label: '层级', kind: 'number', min: 1, max: 4, step: 1 }],
+    propFields: [
+      { key: 'labels', label: '节点文案（逗号分隔）', kind: 'text' },
+      { key: 'depth', label: '层级', kind: 'number', min: 1, max: 4, step: 1 },
+    ],
     category: '反馈',
   },
   tooltip: {

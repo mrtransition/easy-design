@@ -10,6 +10,8 @@ export const COMPONENT_PACKAGE_FORMAT = 'easy-design-components' as const;
 export const COMPONENT_PACKAGE_VERSION = 1 as const;
 export const MAX_COMPONENTS_PER_PACKAGE = 100;
 export const MAX_COMPONENT_NAME_LENGTH = 40;
+export const MAX_COMPONENT_CATEGORY_LENGTH = 20;
+export const DEFAULT_COMPONENT_CATEGORY = '自定义';
 export const DEFAULT_COMPONENT_SIZE = { width: 200, height: 120 } as const;
 
 function storageOf(): Storage | null {
@@ -72,13 +74,19 @@ function writeCustomComponents(items: CustomComponentDef[]): void {
   writeJson(CUSTOM_KEY, items);
 }
 
+/** 归一化自定义组件分组名：去空白、限长，空值回退默认分组。 */
+function normalizeCategory(value: unknown): string {
+  if (typeof value !== 'string') return DEFAULT_COMPONENT_CATEGORY;
+  return value.trim().slice(0, MAX_COMPONENT_CATEGORY_LENGTH) || DEFAULT_COMPONENT_CATEGORY;
+}
+
 export function addCustomComponent(
   input: Omit<CustomComponentDef, 'id' | 'createdAt'> & { id?: string; createdAt?: string },
 ): CustomComponentDef {
   const def: CustomComponentDef = {
     id: input.id ?? newId(),
-    name: input.name.trim().slice(0, 40) || '自定义组件',
-    category: input.category ?? '自定义',
+    name: input.name.trim().slice(0, MAX_COMPONENT_NAME_LENGTH) || '自定义组件',
+    category: normalizeCategory(input.category),
     width: Math.max(1, Math.round(input.width)),
     height: Math.max(1, Math.round(input.height)),
     layers: input.layers,
@@ -94,6 +102,73 @@ export function addCustomComponent(
 
 export function removeCustomComponent(id: string): void {
   writeCustomComponents(listCustomComponents().filter((c) => c.id !== id));
+}
+
+/** 重复判定键：同分组同名视为同一组件。 */
+function componentKey(c: Pick<CustomComponentDef, 'category' | 'name'>): string {
+  return `${normalizeCategory(c.category)}\u0000${c.name.trim().slice(0, MAX_COMPONENT_NAME_LENGTH)}`;
+}
+
+/** 找出与本地已有组件（或包内其他项）同分组同名的导入项。 */
+export function findDuplicateCustomComponents(components: CustomComponentDef[]): CustomComponentDef[] {
+  const seen = new Set(listCustomComponents().map(componentKey));
+  const duplicates: CustomComponentDef[] = [];
+  for (const c of components) {
+    const key = componentKey(c);
+    if (seen.has(key)) duplicates.push(c);
+    else seen.add(key);
+  }
+  return duplicates;
+}
+
+export type DuplicateImportStrategy = 'overwrite' | 'skip' | 'keep';
+
+/**
+ * 批量导入组件，按同分组同名处理重复：
+ * - overwrite：覆盖本地同名组件，保留其 id（收藏不失效）
+ * - skip：跳过重复项
+ * - keep：全部作为新组件追加
+ * 返回实际写入的组件列表。
+ */
+export function importCustomComponents(
+  components: CustomComponentDef[],
+  strategy: DuplicateImportStrategy,
+): CustomComponentDef[] {
+  const existing = listCustomComponents();
+  const indexByKey = new Map(existing.map((c, i) => [componentKey(c), i]));
+  const written: CustomComponentDef[] = [];
+
+  for (const c of components) {
+    const key = componentKey(c);
+    const idx = indexByKey.get(key);
+    if (idx === undefined) {
+      const def = { ...c, category: normalizeCategory(c.category) };
+      indexByKey.set(key, existing.length);
+      existing.push(def);
+      written.push(def);
+      continue;
+    }
+    if (strategy === 'skip') continue;
+    if (strategy === 'keep') {
+      const def = { ...c, id: newId(), category: normalizeCategory(c.category) };
+      existing.push(def);
+      written.push(def);
+      continue;
+    }
+    // overwrite：沿用本地 id 与 createdAt，仅替换内容
+    const prev = existing[idx];
+    const def: CustomComponentDef = {
+      ...c,
+      id: prev.id,
+      category: normalizeCategory(c.category),
+      createdAt: prev.createdAt,
+    };
+    existing[idx] = def;
+    written.push(def);
+  }
+
+  writeCustomComponents(existing);
+  return written;
 }
 
 // ---- 组件面板收藏 ----
@@ -147,7 +222,7 @@ function importComponentItem(item: unknown): CustomComponentDef | null {
   return {
     id: newId(),
     name: (typeof c.name === 'string' && c.name.trim() ? c.name.trim() : '导入组件').slice(0, MAX_COMPONENT_NAME_LENGTH),
-    category: '自定义',
+    category: normalizeCategory(c.category),
     width: Math.round(width),
     height: Math.round(height),
     layers,
@@ -160,7 +235,7 @@ function importComponentItem(item: unknown): CustomComponentDef | null {
  * 1. 必须是合法 JSON 对象，format === 'easy-design-components'，version === 1；
  * 2. components 为数组，最多取前 MAX_COMPONENTS_PER_PACKAGE 项，空图层组件跳过；
  * 3. 图层逐项走 layerSchema，最多 MAX_LAYERS_PER_PAGE 个；资产引用交给目标工程兜底；
- * 4. 组件与图层一律分配新 id，category 归为「自定义」，名称截断至 MAX_COMPONENT_NAME_LENGTH；
+ * 4. 组件与图层一律分配新 id，category 保留并归一化（缺省/空值回退「自定义」，限长 MAX_COMPONENT_CATEGORY_LENGTH），名称截断至 MAX_COMPONENT_NAME_LENGTH；
  * 5. tokens 可选，须通过 tokensSchema 校验。
  */
 export function parseComponentPackage(text: string): { components: CustomComponentDef[]; tokens?: DesignTokensPatch } {

@@ -1,6 +1,6 @@
 import { DndContext, PointerSensor, useDraggable, useDroppable, useSensor, useSensors } from '@dnd-kit/core';
 import type { DragEndEvent } from '@dnd-kit/core';
-import { FileText, GripVertical, LayoutTemplate, Plus, SquareStack, Trash2 } from 'lucide-react';
+import { FileText, FolderCog, GripVertical, LayoutTemplate, Plus, SquareStack, Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import {
   createAddPageCommand,
@@ -16,6 +16,7 @@ import type { Page } from '../domain/types';
 import { useEditorStore } from '../store/editorStore';
 import { cn } from '../ui/cn';
 import { toastSuccess, toastWarning } from '../ui/Toast';
+import { TemplateManagerDialog } from './TemplateManagerDialog';
 
 interface PageRowProps {
   page: Page;
@@ -65,7 +66,7 @@ function PageRow({ page, isActive, onSwitch, onRename, onDelete }: PageRowProps)
       data-testid={`page-row-${page.id}`}
       data-active={isActive ? 'true' : 'false'}
       className={cn(
-        'group relative flex items-center gap-1.5 rounded-md px-2 py-1.5 text-[13px]',
+        'group relative flex min-h-[32px] items-center gap-1.5 rounded-md px-2 py-2 text-[13px]',
         isActive ? 'bg-blue-50 font-medium text-blue-700' : 'text-zinc-700 hover:bg-zinc-100',
         isDragging && 'opacity-40',
         isOver && 'ring-1 ring-blue-400',
@@ -145,6 +146,7 @@ export function PageTree() {
   const currentPageId = useEditorStore((s) => s.currentPageId);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }));
   const [tplOpen, setTplOpen] = useState(false);
+  const [managerOpen, setManagerOpen] = useState(false);
   const tplRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -206,11 +208,11 @@ export function PageTree() {
 
   return (
     <section
-      className="flex max-h-[38%] min-h-[136px] shrink-0 flex-col overflow-hidden border-t border-zinc-200 bg-white"
+      className="flex h-full min-h-0 flex-col overflow-hidden bg-white"
       data-testid="page-tree"
     >
-      <header className="flex shrink-0 items-center justify-between gap-2 px-3 pb-1.5 pt-2.5">
-        <h2 className="flex items-baseline gap-1 text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+      <header className="flex shrink-0 items-center justify-between gap-2 border-b border-zinc-100 px-3 py-2">
+        <h2 className="flex items-baseline gap-1 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
           页面
           <span className="text-[10px] font-normal text-zinc-400">({project.pages.length})</span>
         </h2>
@@ -250,6 +252,20 @@ export function PageTree() {
               </div>
             ) : null}
           </div>
+          <button
+            type="button"
+            data-testid="template-manager-toggle"
+            aria-label="模板管理"
+            title="模板管理（保存 / 应用自定义模板）"
+            onClick={() => {
+              setTplOpen(false);
+              setManagerOpen(true);
+            }}
+            className="flex h-6 items-center gap-1 rounded-md px-1.5 text-[11px] text-zinc-500 transition-colors hover:bg-zinc-100 hover:text-blue-600"
+          >
+            <FolderCog size={12} />
+            管理
+          </button>
           <div className="mx-0.5 h-4 w-px bg-zinc-200" />
           <button
             type="button"
@@ -275,7 +291,7 @@ export function PageTree() {
       </header>
 
       <DndContext sensors={sensors} onDragEnd={onDragEnd}>
-        <ul className="min-h-0 flex-1 space-y-0.5 overflow-y-auto px-2 pb-3">
+        <ul className="min-h-0 flex-1 space-y-1 overflow-y-auto px-2 py-2">
           {project.pages.map((page) => (
             <PageRow
               key={page.id}
@@ -288,6 +304,7 @@ export function PageTree() {
           ))}
         </ul>
       </DndContext>
+      {managerOpen ? <TemplateManagerDialog open onClose={() => setManagerOpen(false)} /> : null}
     </section>
   );
 }

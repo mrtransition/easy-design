@@ -42,6 +42,7 @@ import { Button } from '../../ui/Button';
 import { cn } from '../../ui/cn';
 import { Dialog } from '../../ui/Dialog';
 import { IconButton } from '../../ui/IconButton';
+import { Splitter } from '../../ui/Splitter';
 import { toastWarning } from '../../ui/Toast';
 import {
   exportCurrentHtmlSketch,
@@ -59,8 +60,16 @@ const STYLE_MODES: { value: StyleMode; label: string }[] = [
   { value: 'lofi', label: '线框' },
 ];
 
+const LEFT_MIN = 220;
+const LEFT_MAX = 420;
+const RIGHT_MIN = 260;
+const RIGHT_MAX = 460;
+const PAGE_MIN = 180;
+const PAGE_MAX = 560;
+
 /**
- * 编辑器壳：顶部工具栏 + 左侧（组件库 / 页面树）+ 中间画布 + 右侧（属性 / 交互）。
+ * 编辑器壳：顶部工具栏 + 左侧组件库 + 中间画布 + 右侧（属性 / 交互、页面树）。
+ * 页面树独立置于右下分区，与组件库不再共用一列；两侧栏宽及页面区高度均可拖拽调整。
  * DndContext 负责「组件库 → 画布」拖拽；页面树内部有自己的 DndContext（用于排序）。
  */
 export function EditorLayout() {
@@ -83,6 +92,9 @@ export function EditorLayout() {
   const [exportOpen, setExportOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [snapshotOpen, setSnapshotOpen] = useState(false);
+  const [leftWidth, setLeftWidth] = useState(280);
+  const [rightWidth, setRightWidth] = useState(320);
+  const [pageHeight, setPageHeight] = useState(260);
   const exportMenuRef = useRef<HTMLDivElement>(null);
   const dragPointerRef = useRef<{ x: number; y: number } | null>(null);
   const stopDragPointerRef = useRef<(() => void) | null>(null);
@@ -484,18 +496,56 @@ export function EditorLayout() {
           </div>
         </header>
 
-        {/* 主体三栏 */}
+        {/* 主体：组件库 | 画布 | 属性与页面 */}
         <div className="flex min-h-0 flex-1">
-          <aside className="flex w-[260px] shrink-0 flex-col overflow-hidden border-r border-zinc-200 bg-white">
+          <aside
+            className="flex shrink-0 flex-col overflow-hidden bg-white"
+            style={{ width: leftWidth }}
+            data-testid="editor-left-dock"
+          >
             <ComponentPanel />
-            <PageTree />
           </aside>
+
+          <Splitter
+            direction="x"
+            label="调整组件库宽度"
+            size={leftWidth}
+            min={LEFT_MIN}
+            max={LEFT_MAX}
+            onChange={setLeftWidth}
+          />
 
           <Canvas />
 
-          <aside className="flex w-[300px] shrink-0 flex-col overflow-hidden border-l border-zinc-200 bg-white">
-            <InspectorPanel />
-            <InteractionPanel />
+          <Splitter
+            direction="x"
+            label="调整右侧面板宽度"
+            size={rightWidth}
+            min={RIGHT_MIN}
+            max={RIGHT_MAX}
+            onChange={setRightWidth}
+          />
+
+          <aside
+            className="flex shrink-0 flex-col overflow-hidden bg-white"
+            style={{ width: rightWidth }}
+            data-testid="editor-right-dock"
+          >
+            <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+              <InspectorPanel />
+              <InteractionPanel />
+            </div>
+            <Splitter
+              direction="y"
+              label="调整页面树高度"
+              size={pageHeight}
+              min={PAGE_MIN}
+              max={PAGE_MAX}
+              onChange={setPageHeight}
+            />
+            <div style={{ height: pageHeight }} className="flex shrink-0 flex-col overflow-hidden">
+              <PageTree />
+            </div>
           </aside>
         </div>
       </div>

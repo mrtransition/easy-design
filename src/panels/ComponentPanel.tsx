@@ -53,6 +53,8 @@ import { downloadBlob } from '../exporter/download';
 import {
   addCustomComponent,
   buildComponentPackage,
+  findDuplicateCustomComponents,
+  importCustomComponents,
   listCustomComponents,
   listFavorites,
   parseComponentPackage,
@@ -60,6 +62,7 @@ import {
   saveFavorites,
   serializeComponentPackage,
 } from '../storage/componentLibrary';
+import type { DuplicateImportStrategy } from '../storage/componentLibrary';
 import { useEditorStore } from '../store/editorStore';
 import { selectCurrentPage, selectSelectedLayers, selectStyleMode } from '../store/selectors';
 import { toastError, toastSuccess, toastWarning } from '../ui/Toast';
@@ -375,16 +378,25 @@ export function ComponentPanel() {
     try {
       const text = await file.text();
       const { components, tokens: importedTokens } = parseComponentPackage(text);
-      let added = 0;
-      for (const c of components) {
-        addCustomComponent(c);
-        added += 1;
+      const duplicates = findDuplicateCustomComponents(components);
+      let strategy: DuplicateImportStrategy = 'overwrite';
+      if (duplicates.length > 0) {
+        const names = duplicates.slice(0, 3).map((c) => `「${c.name}」`).join('、');
+        const more = duplicates.length > 3 ? ` 等 ${duplicates.length} 项` : '';
+        const overwrite = window.confirm(
+          `检测到 ${duplicates.length} 个同分组同名自定义组件：${names}${more}。\n确定 = 覆盖已有组件；取消 = 跳过重复项（其余组件仍会导入）。`,
+        );
+        strategy = overwrite ? 'overwrite' : 'skip';
       }
+      const written = importCustomComponents(components, strategy);
       if (importedTokens) {
         useEditorStore.getState().dispatch(createUpdateTokensCommand(importedTokens));
       }
       refreshCustom();
-      toastSuccess(`已导入 ${added} 个自定义组件${importedTokens ? '，并应用组件包 Token' : ''}`);
+      const dupNote = duplicates.length > 0
+        ? `（${strategy === 'overwrite' ? '覆盖' : '跳过'} ${duplicates.length} 个重复项）`
+        : '';
+      toastSuccess(`已导入 ${written.length} 个自定义组件${dupNote}${importedTokens ? '，并应用组件包 Token' : ''}`);
     } catch (err) {
       toastError(err);
     }
@@ -393,8 +405,21 @@ export function ComponentPanel() {
   const visibleCustom = custom.filter((c) => {
     if (favOnly && !favorites.includes(`custom:${c.id}`)) return false;
     if (!keyword) return true;
-    return `${c.name} 自定义`.toLowerCase().includes(keyword);
+    return `${c.name} ${c.category ?? '自定义'} 自定义`.toLowerCase().includes(keyword);
   });
+
+  // 自定义组件按 category 分组，保持首次出现顺序，默认分组排最后
+  const customGroups: { category: string; items: CustomComponentDef[] }[] = [];
+  for (const def of visibleCustom) {
+    const category = def.category || '自定义';
+    let group = customGroups.find((g) => g.category === category);
+    if (!group) {
+      group = { category, items: [] };
+      customGroups.push(group);
+    }
+    group.items.push(def);
+  }
+  customGroups.sort((a, b) => Number(a.category === '自定义') - Number(b.category === '自定义'));
 
   const grouped = CATEGORY_ORDER.map((category) => ({
     category,
@@ -407,7 +432,7 @@ export function ComponentPanel() {
   })).filter((g) => g.items.length > 0);
 
   const totalCount = COMPONENT_LIST.length + custom.length;
-  const hasResults = visibleCustom.length > 0 || grouped.length > 0;
+  const hasResults = customGroups.length > 0 || grouped.length > 0;
 
   return (
     <section className="flex min-h-0 flex-1 flex-col overflow-hidden" data-testid="component-panel">
@@ -538,13 +563,13 @@ export function ComponentPanel() {
           </div>
         ) : null}
 
-        {visibleCustom.length > 0 ? (
-          <div data-testid="custom-component-group">
+        {customGroups.map(({ category, items }) => (
+          <div key={category} data-testid={`custom-group-${category}`}>
             <p className="mb-1.5 px-0.5 text-[10px] font-semibold uppercase tracking-wider text-violet-500">
-              自定义（{visibleCustom.length}）· 仅存本机
+              {category}（{items.length}）· 仅存本机
             </p>
             <div className="grid grid-cols-2 gap-2">
-              {visibleCustom.map((def) => (
+              {items.map((def) => (
                 <CustomDraggableItem
                   key={def.id}
                   def={def}
@@ -557,7 +582,7 @@ export function ComponentPanel() {
               ))}
             </div>
           </div>
-        ) : null}
+        ))}
 
         {grouped.map(({ category, items }) => (
           <div key={category} data-testid={`category-${category}`}>

@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { DEFAULT_TOKENS } from '../../domain/tokens';
-import { LOFI_INK, borderOf, resolveStyle } from './theme';
+import { LOFI_INK, borderOf, parseItems, resolveStyle } from './theme';
 import type { RendererProps } from './types';
 
 function toInt(value: unknown, fallback: number, min: number, max: number): number {
@@ -25,6 +25,7 @@ export function BreadcrumbRenderer({ layer, styleMode, tokens }: RendererProps) 
   const s = resolveStyle(layer.style, styleMode);
   const t = tokens ?? DEFAULT_TOKENS;
   const items = toInt(layer.props.items, 3, 2, 6);
+  const labels = parseItems(layer.props.labels, items, '页面');
   return (
     <div
       style={{
@@ -44,7 +45,7 @@ export function BreadcrumbRenderer({ layer, styleMode, tokens }: RendererProps) 
         <span key={i} style={{ display: 'flex', alignItems: 'center', gap: 6, whiteSpace: 'nowrap' }}>
           {i > 0 ? <span style={{ color: s.lofi ? LOFI_INK : '#C9CDD4' }}>/</span> : null}
           <span style={{ color: i === items - 1 ? (s.lofi ? LOFI_INK : t.colors.text) : (s.lofi ? LOFI_INK : t.colors.textSecondary) }}>
-            页面 {i + 1}
+            {labels[i]}
           </span>
         </span>
       ))}
@@ -114,6 +115,7 @@ export function StepsRenderer({ layer, styleMode, tokens }: RendererProps) {
   const s = resolveStyle(layer.style, styleMode);
   const t = tokens ?? DEFAULT_TOKENS;
   const steps = toInt(layer.props.steps, 3, 2, 6);
+  const labels = parseItems(layer.props.labels, steps, '步骤');
   const current = Math.min(toInt(layer.props.current, 1, 0, 6), steps - 1);
   const primary = s.lofi ? LOFI_INK : t.colors.primary;
   return (
@@ -165,7 +167,7 @@ export function StepsRenderer({ layer, styleMode, tokens }: RendererProps) {
                   textOverflow: 'ellipsis',
                 }}
               >
-                步骤 {i + 1}
+                {labels[i]}
               </span>
             </div>
             {i < steps - 1 ? (
@@ -191,6 +193,7 @@ export function TimelineRenderer({ layer, styleMode, tokens }: RendererProps) {
   const s = resolveStyle(layer.style, styleMode);
   const t = tokens ?? DEFAULT_TOKENS;
   const items = toInt(layer.props.items, 3, 2, 6);
+  const labels = parseItems(layer.props.labels, items, '事件');
   const primary = s.lofi ? LOFI_INK : t.colors.primary;
   return (
     <div
@@ -224,7 +227,7 @@ export function TimelineRenderer({ layer, styleMode, tokens }: RendererProps) {
             }}
           />
           <div style={{ flex: 1, minWidth: 0 }}>
-            <p style={{ margin: 0, fontSize: 13, fontWeight: 600, color: s.lofi ? LOFI_INK : t.colors.text }}>事件 {i + 1}</p>
+            <p style={{ margin: 0, fontSize: 13, fontWeight: 600, color: s.lofi ? LOFI_INK : t.colors.text }}>{labels[i]}</p>
             <p style={{ margin: '2px 0 0', fontSize: 12, color: s.lofi ? LOFI_INK : t.colors.textSecondary }}>
               2026-12-{String(21 + i).slice(-2)} 10:{String(20 + i).padStart(2, '0')}
             </p>
@@ -246,7 +249,8 @@ export function BottomTabRenderer({ layer, styleMode, tokens }: RendererProps) {
   const primary = s.lofi ? LOFI_INK : t.colors.primary;
   const idle = s.lofi ? LOFI_INK : s.color || t.colors.textSecondary;
   const borderTop = s.lofi ? `1.5px solid ${LOFI_INK}` : borderOf({ ...s, stroke: s.stroke ?? t.colors.border, strokeWidth: s.strokeWidth ?? 1, fill: s.fill, radius: s.radius });
-  const labels = ['首页', '搜索', '收藏', '消息', '我的'];
+  const defaultLabels = ['首页', '搜索', '收藏', '消息', '我的'];
+  const labels = parseItems(layer.props.labels ?? defaultLabels, items, '标签');
   const iconSize = Math.max(14, Math.min(22, Math.round(layer.height * 0.36)));
   return (
     <div
@@ -315,6 +319,7 @@ export function SidebarRenderer({ layer, styleMode, tokens }: RendererProps) {
   const s = resolveStyle(layer.style, styleMode);
   const t = tokens ?? DEFAULT_TOKENS;
   const items = toInt(layer.props.items, 5, 2, 8);
+  const labels = parseItems(layer.props.labels, items, '菜单');
   const active = Math.min(toInt(layer.props.activeIndex, 0, 0, 7), items - 1);
   const title = typeof layer.props.title === 'string' && layer.props.title ? layer.props.title : '导航菜单';
   const platform = typeof layer.props.platform === 'string' ? layer.props.platform : 'web';
@@ -382,7 +387,7 @@ export function SidebarRenderer({ layer, styleMode, tokens }: RendererProps) {
               }}
             >
               <Icon size={16} color="currentColor" style={{ flexShrink: 0 }} />
-              <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>菜单 {i + 1}</span>
+              <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>{labels[i]}</span>
               {on ? <ChevronRight size={14} color="currentColor" style={{ flexShrink: 0, opacity: 0.7 }} /> : null}
             </div>
           );
