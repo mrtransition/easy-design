@@ -1,0 +1,193 @@
+.lp-preview {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background: #eef0f3;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', Arial, sans-serif;
+  color: #1d2129;
+}
+
+.lp-stage {
+  position: relative;
+  flex-shrink: 0;
+}
+
+/* 手机：12px 边框 + 胶囊听筒 */
+.lp-device {
+  position: absolute;
+  left: 0;
+  top: 0;
+  box-sizing: border-box;
+  padding: 12px;
+  background: #111827;
+  border-radius: 44px;
+  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.28);
+  transform-origin: top left;
+}
+
+/* 平板：16px 边框 + 摄像头圆点 */
+.lp-device--pad {
+  padding: 16px;
+  border-radius: 34px;
+  background: #161b26;
+}
+
+.lp-device--pad .lp-screen {
+  border-radius: 22px;
+}
+
+/* 听筒：位于设备外壳的顶部边框内，不遮挡画板内容 */
+.lp-notch {
+  position: absolute;
+  top: 4px;
+  left: 50%;
+  z-index: 30;
+  width: 72px;
+  height: 5px;
+  margin-left: -36px;
+  border-radius: 3px;
+  background: #4b5563;
+  pointer-events: none;
+}
+
+.lp-device--pad .lp-notch {
+  top: 5px;
+  width: 9px;
+  height: 9px;
+  margin-left: -4.5px;
+  border-radius: 50%;
+  background: #39404f;
+}
+
+.lp-device--phone .lp-screen {
+  border-radius: 36px;
+}
+
+/* PC：浏览器窗口外壳（标题栏 40px + 地址栏占位） */
+.lp-pc {
+  position: absolute;
+  left: 0;
+  top: 0;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: #ffffff;
+  border: 1px solid #d0d5dd;
+  border-radius: 10px;
+  box-shadow: 0 12px 40px rgba(15, 23, 42, 0.16);
+  transform-origin: top left;
+}
+
+.lp-pc__bar {
+  display: flex;
+  flex: 0 0 40px;
+  align-items: center;
+  gap: 10px;
+  box-sizing: border-box;
+  padding: 0 14px;
+  background: #eef0f3;
+  border-bottom: 1px solid #dde1e6;
+}
+
+.lp-pc__dots {
+  display: flex;
+  flex-shrink: 0;
+  gap: 6px;
+}
+
+.lp-pc__dots i {
+  display: block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #ff5f57;
+}
+
+.lp-pc__dots i:nth-child(2) {
+  background: #febc2e;
+}
+
+.lp-pc__dots i:nth-child(3) {
+  background: #28c840;
+}
+
+.lp-pc__url {
+  flex: 1;
+  min-width: 0;
+  height: 24px;
+  padding: 0 10px;
+  overflow: hidden;
+  border-radius: 6px;
+  background: #ffffff;
+  color: #667085;
+  font-size: 11px;
+  line-height: 24px;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lp-screen {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #ffffff;
+}
+
+.lp-pc .lp-screen {
+  flex: 1 1 auto;
+  height: auto;
+  min-height: 0;
+  border-radius: 0;
+}
+
+.lp-layers {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+.lp-layer {
+  position: absolute;
+  left: 0;
+  top: 0;
+  box-sizing: border-box;
+}
+
+.lp-layer--interactive {
+  cursor: pointer;
+}
+
+.lp-popup-root {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.lp-overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.45);
+}
+
+.lp-popup {
+  position: relative;
+  overflow: hidden;
+  background: #ffffff;
+  border-radius: 14px;
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.22);
+}
+
+.lp-popup__layers {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
