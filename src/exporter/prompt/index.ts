@@ -3,6 +3,7 @@ import { categoryOf, chartTypeLabel, numberSeries, resolveChartOption, seriesOf 
 // 脑图 / 流程图 / 泳道图为辅助设计工具，不属于最终 UI 内容，整体不参与 AI 提示词导出（ADR-005）
 import { isAuxDiagram } from '../../components/renderers/diagram/diagramDsl';
 import { folderPathOf } from '../../domain/folderTree';
+import { itemLabelAt } from '../../domain/items';
 import { DEVICE_LABELS, deviceOfPage } from '../../domain/responsive';
 import { THEME_FONTS, THEME_SHAPES, schemeFromSeed, themeOf } from '../../domain/theme';
 import { tokensOf } from '../../domain/tokens';
@@ -287,11 +288,14 @@ function pageLabel(page: Page, project: Project): string {
 function interactionLines(project: Project, page: Page, lang: PromptLang): string[] {
   const ids = new Set(page.layers.map((l) => l.id));
   const names = new Map(page.layers.map((l) => [l.id, l.name]));
+  const layers = new Map(page.layers.map((l) => [l.id, l]));
   const pageName = (id: string | undefined): string => project.pages.find((p) => p.id === id)?.name ?? '?';
   const out: string[] = [];
   for (const it of project.interactions) {
     if (!ids.has(it.sourceLayerId)) continue;
     const source = names.get(it.sourceLayerId) ?? it.sourceLayerId;
+    const layer = layers.get(it.sourceLayerId);
+    const item = it.itemIndex !== undefined && layer ? itemLabelAt(layer, it.itemIndex) : '';
     const a = it.action;
     const target = a.type === 'gotoPage' || a.type === 'openPopup' || a.type === 'closePopup' ? pageName(a.targetPageId) : '';
     const actionText = lang === 'zh' ? ACTION_ZH[a.type] : ACTION_EN[a.type];
@@ -301,8 +305,8 @@ function interactionLines(project: Project, page: Page, lang: PromptLang): strin
         : '';
     out.push(
       lang === 'zh'
-        ? `- 点击「${source}」→ ${actionText}${target ? `「${target}」` : ''}${tr}`
-        : `- Click "${source}" -> ${actionText}${target ? ` "${target}"` : ''}${tr}`,
+        ? `- 点击「${source}」${item ? `条目「${item}」` : ''}→ ${actionText}${target ? `「${target}」` : ''}${tr}`
+        : `- Click "${source}"${item ? ` item "${item}"` : ''} -> ${actionText}${target ? ` "${target}"` : ''}${tr}`,
     );
   }
   const swipes = page.swipeInteractions ?? {};

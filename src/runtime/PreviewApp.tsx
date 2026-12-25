@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, MouseEvent, PointerEvent as ReactPointerEvent } from 'react';
 import { LayerRenderer } from '../components/renderers';
 import { magnetMergedIds } from '../domain/magnet';
+import { isItemLayer } from '../domain/items';
 import { adaptProjectForDevice, deviceOfPage } from '../domain/responsive';
 import { motionDuration, themeCssVars, themeOf } from '../domain/theme';
 import { tokensOf } from '../domain/tokens';
@@ -11,6 +12,8 @@ import {
   createInitialState,
   findInteractionOf,
   findInteractiveLayerAt,
+  findItemInteractionOf,
+  hasClickInteraction,
   nextState,
   swipeTarget,
   swipeTransition,
@@ -144,9 +147,24 @@ export function PreviewApp({ file, previewDevice = null, initialPageId }: Previe
     setOverrides((prev) => ({ ...prev, [layerId]: { ...(prev[layerId] ?? {}), ...patch } }));
   };
 
+  /**
+   * 解析点击的真实目标元素。
+   * 页面容器在 pointerdown 时 setPointerCapture，真实鼠标点击的 click 事件目标会变成容器本身，
+   * 此时用坐标命中真实条目 / 图层（合成事件不受影响，直接返回 e.target）。
+   */
+  const resolveClickTarget = (e: MouseEvent<HTMLDivElement>): Element | null => {
+    const direct = e.target instanceof Element ? e.target : null;
+    if (direct?.closest('[data-layer-id],[data-item-index],[data-tab-index],[data-page-index]')) return direct;
+    // jsdom 等环境无 elementFromPoint：守卫后退回直接目标
+    if (typeof document.elementFromPoint === 'function') {
+      const atPoint = document.elementFromPoint(e.clientX, e.clientY);
+      if (atPoint instanceof Element) return atPoint;
+    }
+    return direct;
+  };
+
   /** 预设组件交互：无需在交互面板配置，预览与离线演示包中直接可用。 */
-  const handlePresetClick = (e: MouseEvent<HTMLDivElement>, layer: Layer): boolean => {
-    const el = e.target instanceof Element ? e.target : null;
+  const handlePresetClick = (el: Element | null, layer: Layer): boolean => {
     if (!el) return false;
     const props: Record<string, unknown> = { ...layer.props, ...(overrides[layer.id] ?? {}) };
     if (props.disabled === true) return true;
@@ -201,17 +219,37 @@ export function PreviewApp({ file, previewDevice = null, initialPageId }: Previe
     return false;
   };
 
+  /** 从点击目标解析条目索引：分页页码从 1 开始，统一换算为 0 基索引。 */
+  const itemIndexFromEvent = (el: Element | null, layer: Layer): number | undefined => {
+    if (!el || !isItemLayer(layer)) return undefined;
+    const itemEl = el.closest<HTMLElement>('[data-item-index],[data-tab-index],[data-page-index]');
+    if (!itemEl) return undefined;
+    const raw = itemEl.dataset.itemIndex ?? itemEl.dataset.tabIndex ?? itemEl.dataset.pageIndex;
+    const n = Number(raw);
+    if (!Number.isInteger(n) || n < 0) return undefined;
+    return layer.type === 'pagination' ? n - 1 : n;
+  };
+
   const handleClick = (page: Page) => (e: MouseEvent<HTMLDivElement>): void => {
     e.stopPropagation();
     if (suppressClickRef.current) {
       suppressClickRef.current = false;
       return;
     }
-    const el = e.target instanceof Element ? e.target : null;
-    const layerEl = el?.closest<HTMLElement>('[data-layer-id]');
+    const target = resolveClickTarget(e);
+    const layerEl = target?.closest<HTMLElement>('[data-layer-id]');
     const layerId = layerEl?.dataset.layerId;
     const layer = layerId ? page.layers.find((l) => l.id === layerId) : undefined;
-    if (layer && handlePresetClick(e, layer)) {
+    // 条目级跳转优先于预设切换：命中已配置的条目交互时直接执行。
+    if (layer) {
+      const idx = itemIndexFromEvent(target, layer);
+      const itemInteraction = idx !== undefined ? findItemInteractionOf(project, layer.id, idx) : undefined;
+      if (itemInteraction) {
+        apply(itemInteraction.action, itemInteraction.transition ?? 'none');
+        return;
+      }
+    }
+    if (layer && handlePresetClick(target, layer)) {
       setFocused(layer.type === 'input' || layer.type === 'textarea' || layer.type === 'select' ? layer.id : null);
       return;
     }
@@ -272,7 +310,7 @@ export function PreviewApp({ file, previewDevice = null, initialPageId }: Previe
       if (layer.type === 'group') return null;
       const group = layer.parentId ? groups.get(layer.parentId) : undefined;
       if (!layer.visible || group?.visible === false) return null;
-      const interactive = !!findInteractionOf(project, layer.id);
+      const interactive = hasClickInteraction(project, layer.id);
       const override = overrides[layer.id];
       const base: Layer = mergedIds.has(layer.id) ? { ...layer, style: { ...layer.style, radius: 0 } } : layer;
       const rendered: Layer = override ? { ...base, props: { ...base.props, ...override } } : base;

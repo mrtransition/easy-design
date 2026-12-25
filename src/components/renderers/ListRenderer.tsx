@@ -40,6 +40,7 @@ export function ListRenderer({ layer, styleMode }: RendererProps) {
       {Array.from({ length: itemCount }, (_, i) => (
         <div
           key={i}
+          data-item-index={i}
           style={{
             height: itemHeight,
             flexShrink: 0,

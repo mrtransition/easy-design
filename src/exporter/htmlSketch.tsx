@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { LayerRenderer } from '../components/renderers';
 import { folderPathOf } from '../domain/folderTree';
+import { itemLabelAt } from '../domain/items';
 import { magnetMergedIds } from '../domain/magnet';
 import { DEVICE_LABELS, deviceOfPage } from '../domain/responsive';
 import { tokensOf } from '../domain/tokens';
@@ -128,11 +129,14 @@ function buildSection(
     .join('');
   const layerIds = new Set(page.layers.map((l) => l.id));
   const layerName = new Map(page.layers.map((l) => [l.id, l.name]));
+  const layerById = new Map(page.layers.map((l) => [l.id, l]));
   const flows = project.interactions
     .filter((it) => layerIds.has(it.sourceLayerId))
     .map((it) => {
       const source = layerName.get(it.sourceLayerId) ?? '图层';
-      return `${source} → ${actionText(it.action, project.pages)}`;
+      const layer = layerById.get(it.sourceLayerId);
+      const item = it.itemIndex !== undefined && layer ? itemLabelAt(layer, it.itemIndex) : '';
+      return `${source}${item ? `「${item}」` : ''} → ${actionText(it.action, project.pages)}`;
     });
   for (const dir of ['left', 'right', 'up', 'down'] as const) {
     const target = page.swipeInteractions?.[dir];

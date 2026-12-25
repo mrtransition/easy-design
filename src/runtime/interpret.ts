@@ -137,12 +137,23 @@ export function nextState(
   }
 }
 
+/** 整组件级交互（无 itemIndex）：面板配置与几何命中共用。 */
 export function findInteractionOf(model: Project, layerId: string): Interaction | undefined {
-  return model.interactions.find((it) => it.sourceLayerId === layerId && it.trigger === 'click');
+  return model.interactions.find((it) => it.sourceLayerId === layerId && it.trigger === 'click' && it.itemIndex === undefined);
+}
+
+/** 条目级交互：命中返回该条目绑定的交互。 */
+export function findItemInteractionOf(model: Project, layerId: string, itemIndex: number): Interaction | undefined {
+  return model.interactions.find((it) => it.sourceLayerId === layerId && it.trigger === 'click' && it.itemIndex === itemIndex);
+}
+
+/** 图层是否绑定了任意 click 交互（整组件级或任一条目级）。 */
+export function hasClickInteraction(model: Project, layerId: string): boolean {
+  return model.interactions.some((it) => it.sourceLayerId === layerId && it.trigger === 'click');
 }
 
 /**
- * 预览点击命中：从最上层图层向下找，第一个包含点击坐标且绑定了 click 交互的图层。
+ * 预览点击命中：从最上层图层向下找，第一个包含点击坐标且绑定了任意 click 交互（整组件级或条目级）的图层。
  * （上层未绑定交互的图层不阻挡下层可交互元素，等价于「冒泡链上第一个绑定交互的元素」）
  */
 export function findInteractiveLayerAt(page: Page, x: number, y: number, model: Project): Layer | null {
@@ -153,7 +164,7 @@ export function findInteractiveLayerAt(page: Page, x: number, y: number, model: 
     const group = layer.parentId ? groups.get(layer.parentId) : undefined;
     if (group && (group.visible === false || group.locked === true)) continue;
     if (x < layer.x || y < layer.y || x > layer.x + layer.width || y > layer.y + layer.height) continue;
-    if (findInteractionOf(model, layer.id)) return layer;
+    if (hasClickInteraction(model, layer.id)) return layer;
   }
   return null;
 }

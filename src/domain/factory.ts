@@ -122,8 +122,8 @@ export function createFolder(name: string, parentId?: string): PageFolder {
   };
 }
 
-export function createInteraction(sourceLayerId: string, action: Action): Interaction {
-  return { id: createId('x'), sourceLayerId, trigger: 'click', action, transition: 'none' };
+export function createInteraction(sourceLayerId: string, action: Action, itemIndex?: number): Interaction {
+  return { id: createId('x'), sourceLayerId, trigger: 'click', action, transition: 'none', ...(itemIndex !== undefined ? { itemIndex } : {}) };
 }
 
 /** 编组图层：无视觉内容，记录成员 id 与包围盒，成员保留在 page.layers 中并携带 parentId。 */

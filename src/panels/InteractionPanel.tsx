@@ -1,7 +1,9 @@
 import { Link2, Trash2 } from 'lucide-react';
 import { createRemoveInteractionCommand, createUpsertInteractionCommand } from '../domain/commands/registry';
+import type { Command } from '../domain/commands/registry';
 import { createInteraction } from '../domain/factory';
 import { pageLabelWithFolder } from '../domain/folderTree';
+import { isItemLayer, itemLabelsOf } from '../domain/items';
 import { findLayerInteraction, firstPageId } from '../domain/queries';
 import type { Action, Interaction, TransitionKind } from '../domain/types';
 import { useEditorStore } from '../store/editorStore';
@@ -47,9 +49,22 @@ function summarize(interaction: Interaction, pages: { id: string; name: string }
   }
 }
 
+/** 批量设置某图层全部条目级交互的转场（单步撤销）。 */
+function createSetItemTransitionsCommand(layerId: string, transition: TransitionKind): Command {
+  return {
+    name: '设置条目转场',
+    apply(draft) {
+      draft.interactions = draft.interactions.map((it) =>
+        it.sourceLayerId === layerId && it.itemIndex !== undefined ? { ...it, transition } : it,
+      );
+    },
+  };
+}
+
 /**
  * 交互面板：为单选图层配置 click 交互（4 种动作）。
- * 目标下拉只列合法目标：gotoPage 只列普通页面，openPopup 只列弹窗；一个图层最多一条 click 交互。
+ * 目标下拉只列合法目标：gotoPage 只列普通页面，openPopup 只列弹窗；
+ * 整组件级与每个条目各一条交互，同 (sourceLayerId, itemIndex) 槽位修改即覆盖。
  */
 export function InteractionPanel({ embedded = false }: { embedded?: boolean } = {}) {
   const selected = useEditorStore(selectSelectedLayers);
@@ -60,9 +75,34 @@ export function InteractionPanel({ embedded = false }: { embedded?: boolean } = 
   const interaction = single ? findLayerInteraction(project, single.id) : undefined;
   const normalPages = project.pages.filter((p) => p.kind === 'page');
   const popups = project.pages.filter((p) => p.kind === 'popup');
+  const itemLabels = single && isItemLayer(single) ? itemLabelsOf(single) : [];
+  const itemInteractions = single
+    ? project.interactions.filter((it) => it.sourceLayerId === single.id && it.trigger === 'click' && it.itemIndex !== undefined)
+    : [];
+  const itemByIndex = new Map(itemInteractions.map((it) => [it.itemIndex as number, it]));
 
   const save = (next: Interaction): void => {
     useEditorStore.getState().dispatch(createUpsertInteractionCommand(next));
+  };
+
+  const setItemTarget = (itemIndex: number, targetId: string): void => {
+    if (!single) return;
+    const existing = itemByIndex.get(itemIndex);
+    if (!targetId) {
+      if (existing) useEditorStore.getState().dispatch(createRemoveInteractionCommand(single.id, itemIndex));
+      return;
+    }
+    const action: Action = { type: 'gotoPage', targetPageId: targetId };
+    save(
+      existing
+        ? { ...existing, action }
+        : { ...createInteraction(single.id, action, itemIndex) },
+    );
+  };
+
+  const setItemTransition = (t: TransitionKind): void => {
+    if (!single || itemInteractions.length === 0) return;
+    useEditorStore.getState().dispatch(createSetItemTransitionsCommand(single.id, t));
   };
 
   const setActionType = (type: Action['type']): void => {
@@ -126,16 +166,18 @@ export function InteractionPanel({ embedded = false }: { embedded?: boolean } = 
             ? '请单选一个图层来配置点击交互。'
             : '选中一个图层后，可为其配置点击交互：跳转页面、打开弹窗、关闭弹窗或返回上一页。'}
         </p>
-      ) : !interaction ? (
-        <div className="space-y-2 px-4 pb-4">
-          <p className="text-xs leading-5 text-zinc-500">「{single.name}」尚未绑定交互，预览时点击不会触发任何动作。</p>
-          <Button variant="primary" size="sm" data-testid="add-interaction" onClick={() => single && setActionType('gotoPage')}>
-            <Link2 size={13} />
-            添加点击交互
-          </Button>
-        </div>
       ) : (
-        <div className="space-y-3 px-4 pb-4">
+        <>
+          {!interaction ? (
+            <div className="space-y-2 px-4 pb-4">
+              <p className="text-xs leading-5 text-zinc-500">「{single.name}」尚未绑定交互，预览时点击不会触发任何动作。</p>
+              <Button variant="primary" size="sm" data-testid="add-interaction" onClick={() => single && setActionType('gotoPage')}>
+                <Link2 size={13} />
+                添加点击交互
+              </Button>
+            </div>
+          ) : (
+            <div className="space-y-3 px-4 pb-4">
           <label className="block space-y-1">
             <span className="text-xs text-zinc-500">点击后执行</span>
             <select
@@ -233,7 +275,7 @@ export function InteractionPanel({ embedded = false }: { embedded?: boolean } = 
           </p>
 
           <div className="flex items-center justify-between">
-            <span className="text-[11px] text-zinc-400">每层仅一条点击交互，修改会覆盖旧配置</span>
+            <span className="text-[11px] text-zinc-400">整组件级与每个条目各一条交互，修改同槽位会覆盖</span>
             <Button
               variant="danger"
               size="sm"
@@ -244,7 +286,65 @@ export function InteractionPanel({ embedded = false }: { embedded?: boolean } = 
               删除交互
             </Button>
           </div>
-        </div>
+            </div>
+          )}
+
+          {single && itemLabels.length > 0 ? (
+            <div className="space-y-3 border-t border-zinc-100 px-4 pb-4 pt-3" data-testid="item-interactions">
+              <div className="flex items-center justify-between">
+                <h3 className="text-xs font-medium text-zinc-600">条目级跳转</h3>
+                <span className="text-[11px] text-zinc-400">每个条目可跳转不同页面</span>
+              </div>
+              {normalPages.length === 0 ? (
+                <p className="text-xs leading-5 text-zinc-400">尚无普通页面可跳转，请先创建页面。</p>
+              ) : (
+                <div className="space-y-2">
+                  {itemLabels.map((label, i) => {
+                    const it = itemByIndex.get(i);
+                    const value = it?.action.type === 'gotoPage' ? it.action.targetPageId : '';
+                    return (
+                      <label key={i} className="flex items-center gap-2" title={label}>
+                        <span className="w-24 shrink-0 truncate text-xs text-zinc-500">{label}</span>
+                        <select
+                          className={cn(selectCls, 'min-w-0 flex-1')}
+                          aria-label={`条目「${label}」跳转目标`}
+                          data-testid={`item-target-${i}`}
+                          value={value}
+                          onChange={(e) => setItemTarget(i, e.target.value)}
+                        >
+                          <option value="">无（保持组件默认行为）</option>
+                          {normalPages.map((p) => (
+                            <option key={p.id} value={p.id}>
+                              {pageLabelWithFolder(project, p.id, p.name)}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    );
+                  })}
+                  {itemInteractions.length > 0 ? (
+                    <label className="block space-y-1">
+                      <span className="text-xs text-zinc-500">条目跳转转场（对所有已配置条目生效）</span>
+                      <select
+                        className={selectCls}
+                        aria-label="条目跳转转场"
+                        data-testid="item-transition"
+                        value={itemInteractions[0].transition ?? 'none'}
+                        onChange={(e) => setItemTransition(e.target.value as TransitionKind)}
+                      >
+                        {TRANSITION_ORDER.map((t) => (
+                          <option key={t} value={t}>
+                            {TRANSITION_LABELS[t]}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  ) : null}
+                </div>
+              )}
+            </div>
+          ) : null}
+        </>
       )}
     </div>
   );

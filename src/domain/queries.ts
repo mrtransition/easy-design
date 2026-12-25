@@ -23,9 +23,9 @@ export function pageOfLayer(project: Project, layerId: string): Page | undefined
   return project.pages.find((p) => p.layers.some((l) => l.id === layerId));
 }
 
-/** 一个图层最多一条 click 交互（按 sourceLayerId 索引）。 */
+/** 整组件级 click 交互（按 sourceLayerId 索引；条目级交互由 items 模块与 interpret 单独处理）。 */
 export function findLayerInteraction(project: Project, layerId: string): Interaction | undefined {
-  return project.interactions.find((i) => i.sourceLayerId === layerId && i.trigger === 'click');
+  return project.interactions.find((i) => i.sourceLayerId === layerId && i.trigger === 'click' && i.itemIndex === undefined);
 }
 
 export function isTargetValid(project: Project, action: Action): boolean {

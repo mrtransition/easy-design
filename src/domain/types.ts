@@ -274,6 +274,12 @@ export interface Interaction {
   action: Action;
   /** 页面跳转转场（schema 1.2；缺省 none） */
   transition?: TransitionKind;
+  /**
+   * 条目级交互（schema 1.3）：列表型组件（sidebar / tabs / bottomTab / list / pagination）
+   * 内某个条目的 0 基索引。缺省 = 整组件级交互。
+   * 同一 (sourceLayerId, itemIndex) 二元组仅一条 click 交互。
+   */
+  itemIndex?: number;
 }
 
 export type Action =

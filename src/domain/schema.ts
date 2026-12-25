@@ -138,6 +138,8 @@ const interactionSchema = z.object({
   trigger: z.literal('click'),
   action: actionSchema,
   transition: z.enum(TRANSITIONS).optional(),
+  /** 条目级交互（schema 1.3）：列表型组件内 0 基条目索引，缺省 = 整组件级 */
+  itemIndex: z.number().int().nonnegative().optional(),
 });
 
 const assetSchema = z.object({
@@ -332,8 +334,9 @@ export function validateProjectFile(raw: unknown): ValidationResult {
       removed += 1;
       continue;
     }
-    // 一个图层最多一条 click 交互：sourceLayerId 重复时后者覆盖。
-    const idx = kept.findIndex((k) => k.sourceLayerId === it.sourceLayerId);
+    // 同一 (sourceLayerId, itemIndex) 二元组仅一条 click 交互：重复时后者覆盖。
+    const slotKey = (it: { sourceLayerId: string; itemIndex?: number }): string => `${it.sourceLayerId}:${it.itemIndex ?? -1}`;
+    const idx = kept.findIndex((k) => slotKey(k) === slotKey(it));
     if (idx >= 0) kept[idx] = it;
     else kept.push(it);
   }
