@@ -42,4 +42,5 @@ export {
   createMovePageIntoFolderCommand,
   createMovePageNearCommand,
   createMoveFolderCommand,
+  createReorderFolderCommand,
 } from './folderOps';

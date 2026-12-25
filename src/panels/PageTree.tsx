@@ -27,6 +27,7 @@ import {
   createMovePageNearCommand,
   createRenameFolderCommand,
   createRenamePageCommand,
+  createReorderFolderCommand,
 } from '../domain/commands/registry';
 import { createFolder, createPage } from '../domain/factory';
 import { buildPageTree, descendantFolderIds } from '../domain/folderTree';
@@ -208,7 +209,11 @@ function FolderRow({ node, folder, expanded, pageCount, onToggle, onRename, onDe
   });
   const { setNodeRef: setDropRef, isOver } = useDroppable({
     id: `folder-drop:${folder.id}`,
-    data: { folderId: folder.id },
+    data: { folderId: folder.id, intent: 'into' },
+  });
+  const { setNodeRef: setInsertRef, isOver: isInsertOver } = useDroppable({
+    id: `folder-insert:${folder.id}`,
+    data: { folderId: folder.id, intent: 'insert' },
   });
 
   const [editing, setEditing] = useState(false);
@@ -247,13 +252,22 @@ function FolderRow({ node, folder, expanded, pageCount, onToggle, onRename, onDe
         isDragging && 'opacity-40',
         isOver && 'bg-blue-50 ring-1 ring-blue-400',
       )}
-      title="拖入页面 / 文件夹可收纳；双击重命名"
+      title="拖到行下半部 = 移入其中；拖到上半部 = 插到之前（排序）；双击重命名"
     >
+      {/* 上半区插入带：放到行的上半 = 在此之前插入（同级排序） */}
+      <span
+        ref={setInsertRef}
+        aria-hidden="true"
+        className={cn(
+          'absolute inset-x-0 top-0 z-10 h-1/2',
+          isInsertOver && 'border-t-2 border-blue-400',
+        )}
+      />
       <button
         ref={setDragRef}
         type="button"
         aria-label={`拖拽移动文件夹 ${folder.name}`}
-        title="拖拽移动文件夹（可拖入其他文件夹）"
+        title="拖拽：放到文件夹下半部 = 移入；放到上半部 = 插到之前（同级排序）"
         className="shrink-0 cursor-grab touch-none rounded p-0.5 text-zinc-300 transition-colors hover:text-zinc-500 active:cursor-grabbing"
         {...attributes}
         {...listeners}
@@ -495,7 +509,9 @@ export function PageTree() {
 
   const onDragEnd = (event: DragEndEvent): void => {
     const activeData = event.active.data.current as { pageId?: string; folderId?: string } | undefined;
-    const overData = event.over?.data.current as { pageId?: string; folderId?: string; root?: boolean } | undefined;
+    const overData = event.over?.data.current as
+      | { pageId?: string; folderId?: string; root?: boolean; intent?: 'insert' | 'into' }
+      | undefined;
     if (!activeData || !overData || !event.over) return;
     const state = useEditorStore.getState();
     const proj = state.projectFile?.project;
@@ -523,14 +539,33 @@ export function PageTree() {
       const folderId = activeData.folderId;
       const folders = proj.folders ?? [];
       let targetParent: string | null | undefined;
+      let reorderOver: string | undefined;
       if (overData.folderId) {
         if (overData.folderId === folderId) return;
-        // 防环：不能移入自身或后代文件夹
-        if (descendantFolderIds(folders, folderId).has(overData.folderId)) {
-          toastWarning('不能把文件夹移入它自己的子文件夹');
-          return;
+        const self = folders.find((f) => f.id === folderId);
+        const over = folders.find((f) => f.id === overData.folderId);
+        // 上半区（insert 意图）→ 同级就近插入排序（非同级则忽略）
+        // 下半区（into 意图 / 未指定）→ 移入目标文件夹
+        const sameLevel = !!self && !!over && (self.parentId ?? undefined) === (over.parentId ?? undefined);
+        if (overData.intent === 'insert' && sameLevel) {
+          reorderOver = overData.folderId;
+        } else if (overData.intent === 'insert') {
+          // 非同级插入：落到目标所在层级（成为其同级，插到其前面）
+          const overParent = over?.parentId ?? null;
+          if (overParent === folderId) return;
+          if (overParent && descendantFolderIds(folders, folderId).has(overParent)) {
+            toastWarning('不能把文件夹移入它自己的子文件夹');
+            return;
+          }
+          targetParent = overParent;
+        } else {
+          // 防环：不能移入自身或后代文件夹
+          if (descendantFolderIds(folders, folderId).has(overData.folderId)) {
+            toastWarning('不能把文件夹移入它自己的子文件夹');
+            return;
+          }
+          targetParent = overData.folderId;
         }
-        targetParent = overData.folderId;
       } else if (overData.pageId) {
         const parent = proj.pages.find((p) => p.id === overData.pageId)?.parentId ?? null;
         if (parent === folderId) return;
@@ -542,7 +577,12 @@ export function PageTree() {
       } else if (overData.root) {
         targetParent = null;
       }
+      if (reorderOver) {
+        state.dispatch(createReorderFolderCommand(folderId, reorderOver));
+        return;
+      }
       if (targetParent === undefined) return;
+      // 移动后同步数组位置到该层末尾，保证树内顺序稳定
       state.dispatch(createMoveFolderCommand(folderId, targetParent));
       if (targetParent) expand(targetParent);
     }

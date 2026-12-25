@@ -7,6 +7,7 @@ import {
   createMovePageIntoFolderCommand,
   createMovePageNearCommand,
   createRenameFolderCommand,
+  createReorderFolderCommand,
 } from '../src/domain/commands/registry';
 import { createFolder, createPage, createProjectFile } from '../src/domain/factory';
 import { buildPageTree, descendantFolderIds, folderPathOf, pageLabelWithFolder } from '../src/domain/folderTree';
@@ -189,6 +190,40 @@ describe('页面文件夹 · 命令与撤销', () => {
     expect(project().folders!.find((f) => f.id === f2.id)?.parentId).toBe(other.id);
     useEditorStore.getState().undo();
     expect(project().folders!.find((f) => f.id === f2.id)?.parentId).toBe(f1.id);
+  });
+
+  it('同级排序：根级与夹内均可重排（插到目标之前），非同级忽略，可撤销', () => {
+    useEditorStore.getState().loadProject(folderedFile());
+    // 初始根级顺序：需求、登录流程（夹内），再加 甲、乙 → [需求, 登录流程, 甲, 乙]
+    const a = createFolder('甲');
+    const b = createFolder('乙');
+    dispatch(createAddFolderCommand(a));
+    dispatch(createAddFolderCommand(b));
+    const f1 = project().folders!.find((f) => f.name === '需求')!;
+    // 乙拖到 需求 之前（根级）
+    dispatch(createReorderFolderCommand(b.id, f1.id));
+    expect(project().folders!.map((f) => f.name)).toEqual(['乙', '需求', '登录流程', '甲']);
+    // 甲拖到 乙 之前 → 交换
+    dispatch(createReorderFolderCommand(a.id, b.id));
+    expect(project().folders!.map((f) => f.name)).toEqual(['甲', '乙', '需求', '登录流程']);
+    // 乙拖到 甲 之前 → 交换回来
+    dispatch(createReorderFolderCommand(b.id, a.id));
+    expect(project().folders!.map((f) => f.name)).toEqual(['乙', '甲', '需求', '登录流程']);
+
+    // 夹内排序：在「需求」里加 丙，把 丙拖到 登录流程 之前
+    const c = createFolder('丙', project().folders!.find((f) => f.name === '需求')!.id);
+    dispatch(createAddFolderCommand(c));
+    const f2 = project().folders!.find((f) => f.name === '登录流程')!;
+    dispatch(createReorderFolderCommand(c.id, f2.id));
+    expect(project().folders!.map((f) => f.name)).toEqual(['乙', '甲', '需求', '丙', '登录流程']);
+    expect(project().folders!.find((f) => f.name === '丙')!.parentId).toBe(f1.id);
+
+    // 非同级忽略：乙（根级）拖到 登录流程（需求的子夹）→ 不排序
+    dispatch(createReorderFolderCommand(project().folders!.find((f) => f.name === '乙')!.id, f2.id));
+    expect(project().folders!.map((f) => f.name)).toEqual(['乙', '甲', '需求', '丙', '登录流程']);
+
+    useEditorStore.getState().undo();
+    expect(project().folders!.map((f) => f.name)).toEqual(['乙', '甲', '需求', '登录流程', '丙']);
   });
 });
 

@@ -96,7 +96,8 @@ export function createMovePageNearCommand(pageId: string, overPageId: string): C
   };
 }
 
-/** 移动文件夹到另一文件夹（null = 根级）；目标是自身或其后代时忽略（防环）。 */
+/** 移动文件夹到另一文件夹（null = 根级）；目标是自身或其后代时忽略（防环）。
+ *  数组位置同步移到目标层级现有成员之后，保证树内显示顺序稳定。 */
 export function createMoveFolderCommand(folderId: string, parentId: string | null): Command {
   return {
     name: parentId === null ? '移出文件夹' : '移动文件夹',
@@ -105,14 +106,49 @@ export function createMoveFolderCommand(folderId: string, parentId: string | nul
       const folder = folders.find((f) => f.id === folderId);
       if (!folder) return;
       if (parentId === null) {
+        if (folder.parentId === undefined) return;
         delete folder.parentId;
-        return;
+      } else {
+        if (parentId === folderId) return;
+        const banned = descendantFolderIds(folders, folderId);
+        if (banned.has(parentId)) return;
+        if (!folders.some((f) => f.id === parentId)) return;
+        if (folder.parentId === parentId) return;
+        folder.parentId = parentId;
       }
-      if (parentId === folderId) return;
-      const banned = descendantFolderIds(folders, folderId);
-      if (banned.has(parentId)) return;
-      if (!folders.some((f) => f.id === parentId)) return;
-      folder.parentId = parentId;
+      // 数组位置移到该层最后一个成员之后（同层显示顺序 = 数组相对顺序）
+      const from = folders.findIndex((f) => f.id === folderId);
+      if (from < 0) return;
+      const [moved] = folders.splice(from, 1);
+      let insertAt = folders.length;
+      for (let i = folders.length - 1; i >= 0; i -= 1) {
+        const f = folders[i];
+        const fp = f.parentId ?? undefined;
+        if (fp === (moved.parentId ?? undefined)) {
+          insertAt = i + 1;
+          break;
+        }
+      }
+      folders.splice(insertAt, 0, moved);
+    },
+  };
+}
+
+/** 同级排序：把 folderId 移动到同级 overFolderId 的位置（folders 数组顺序即同级显示顺序）。 */
+export function createReorderFolderCommand(folderId: string, overFolderId: string): Command {
+  return {
+    name: '文件夹排序',
+    apply(draft) {
+      if (folderId === overFolderId) return;
+      const folders = draft.folders ?? [];
+      const self = folders.find((f) => f.id === folderId);
+      const over = folders.find((f) => f.id === overFolderId);
+      if (!self || !over) return;
+      if ((self.parentId ?? undefined) !== (over.parentId ?? undefined)) return; // 非同级不排序
+      const from = folders.findIndex((f) => f.id === folderId);
+      const [moved] = folders.splice(from, 1);
+      const to = folders.findIndex((f) => f.id === overFolderId);
+      folders.splice(to, 0, moved);
     },
   };
 }
