@@ -68,9 +68,173 @@ function textOf(layer: Layer): string {
   return '';
 }
 
+/** props 里的列表值（逗号分隔字符串或数组）→ 展示用数组 */
+function listOf(value: unknown): string[] {
+  if (Array.isArray(value)) return value.filter((v): v is string => typeof v === 'string' && !!v.trim());
+  if (typeof value === 'string' && value.trim()) {
+    return value.split(/[,，]/).map((s) => s.trim()).filter(Boolean);
+  }
+  return [];
+}
+
+function numOf(value: unknown): number | null {
+  return typeof value === 'number' && Number.isFinite(value) ? value : null;
+}
+
+/**
+ * 组件属性摘要（schema 1.2）：把各组件的关键 props（行列、表头、选项、数值、状态等）
+ * 翻译成 AI 可直接实现的描述，避免「只有位置没有内容」的提示词。
+ */
+function propsSummaryOf(layer: Layer, lang: PromptLang): string {
+  const zh = lang === 'zh';
+  const p = layer.props;
+  const out: string[] = [];
+  const push = (v: string | null | undefined): void => {
+    if (v) out.push(v);
+  };
+  const quotedList = (v: unknown): string | null => {
+    const items = listOf(v);
+    return items.length > 0 ? items.join(zh ? ' / ' : ', ') : null;
+  };
+  const flag = (key: string, zhText: string, enText: string): void => {
+    if (p[key] === true) push(zh ? zhText : enText);
+  };
+
+  switch (layer.type) {
+    case 'table':
+      push(zh ? `${numOf(p.rows) ?? 4} 行 × ${numOf(p.columns) ?? 3} 列` : `${numOf(p.rows) ?? 4} rows × ${numOf(p.columns) ?? 3} cols`);
+      push(quotedList(p.headers) ? (zh ? `表头「${quotedList(p.headers)}」` : `headers [${quotedList(p.headers)}]`) : quotedList(p.labels) ? (zh ? `表头「${quotedList(p.labels)}」` : `headers [${quotedList(p.labels)}]`) : null);
+      push(quotedList(p.actions) ? (zh ? `操作列「${quotedList(p.actions)}」` : `actions [${quotedList(p.actions)}]`) : null);
+      break;
+    case 'list':
+      push(zh ? `${numOf(p.itemCount) ?? 4} 项，每项高 ${numOf(p.itemHeight) ?? 44}` : `${numOf(p.itemCount) ?? 4} items, item height ${numOf(p.itemHeight) ?? 44}`);
+      push(quotedList(p.labels) ? (zh ? `条目「${quotedList(p.labels)}」` : `items [${quotedList(p.labels)}]`) : null);
+      flag('showDivider', '带分割线', 'dividers');
+      break;
+    case 'tabs':
+    case 'bottomTab':
+      push(zh ? `${numOf(p.items) ?? 3} 个标签` : `${numOf(p.items) ?? 3} tabs`);
+      push(quotedList(p.labels) ? (zh ? `标签「${quotedList(p.labels)}」` : `tabs [${quotedList(p.labels)}]`) : null);
+      push(numOf(p.activeIndex) !== null ? (zh ? `选中第 ${((numOf(p.activeIndex) ?? 0) + 1)} 个` : `active #${(numOf(p.activeIndex) ?? 0) + 1}`) : null);
+      break;
+    case 'select':
+      push(quotedList(p.labels) ? (zh ? `选项「${quotedList(p.labels)}」` : `options [${quotedList(p.labels)}]`) : null);
+      push(numOf(p.selectedIndex) !== null ? (zh ? `默认选中第 ${(numOf(p.selectedIndex) ?? 0) + 1} 项` : `selected #${(numOf(p.selectedIndex) ?? 0) + 1}`) : null);
+      flag('disabled', '禁用', 'disabled');
+      flag('error', '错误态', 'error');
+      break;
+    case 'steps':
+      push(quotedList(p.labels) ? (zh ? `步骤「${quotedList(p.labels)}」` : `steps [${quotedList(p.labels)}]`) : null);
+      push(numOf(p.current) !== null ? (zh ? `当前第 ${numOf(p.current)} 步` : `current step ${numOf(p.current)}`) : null);
+      break;
+    case 'timeline':
+      push(quotedList(p.labels) ? (zh ? `事件「${quotedList(p.labels)}」` : `events [${quotedList(p.labels)}]`) : null);
+      break;
+    case 'breadcrumb':
+      push(quotedList(p.labels) ? (zh ? `路径「${quotedList(p.labels)}」` : `path [${quotedList(p.labels)}]`) : null);
+      break;
+    case 'pagination':
+      push(zh ? `第 ${numOf(p.current) ?? 1} / ${numOf(p.total) ?? 10} 页` : `page ${numOf(p.current) ?? 1} of ${numOf(p.total) ?? 10}`);
+      break;
+    case 'sidebar':
+      push(typeof p.title === 'string' && p.title ? (zh ? `标题「${p.title}」` : `title "${p.title}"`) : null);
+      push(quotedList(p.labels) ? (zh ? `菜单「${quotedList(p.labels)}」` : `menus [${quotedList(p.labels)}]`) : null);
+      push(numOf(p.activeIndex) !== null ? (zh ? `选中第 ${(numOf(p.activeIndex) ?? 0) + 1} 项` : `active #${(numOf(p.activeIndex) ?? 0) + 1}`) : null);
+      break;
+    case 'stats':
+      push(typeof p.label === 'string' ? (zh ? `指标「${p.label}」=${p.value ?? '0'}` : `${p.label} = ${p.value ?? '0'}`) : null);
+      break;
+    case 'progress':
+      push(zh ? `进度 ${numOf(p.percent) ?? 60}%` : `${numOf(p.percent) ?? 60}%`);
+      break;
+    case 'waveProgress':
+      push(zh ? `进度 ${numOf(p.value) ?? 60}%，${p.shape === 'circular' ? '圆形' : '线性'}` : `${numOf(p.value) ?? 60}%, ${p.shape === 'circular' ? 'circular' : 'linear'}`);
+      break;
+    case 'rate':
+      push(zh ? `${numOf(p.value) ?? 3} / ${numOf(p.max) ?? 5} 分` : `${numOf(p.value) ?? 3}/${numOf(p.max) ?? 5}`);
+      break;
+    case 'slider':
+      push(zh ? `滑块值 ${numOf(p.value) ?? 50}` : `value ${numOf(p.value) ?? 50}`);
+      break;
+    case 'switch':
+    case 'checkbox':
+      push(p.checked === true ? (zh ? '选中' : 'checked') : p.checked === false ? (zh ? '未选中' : 'unchecked') : null);
+      flag('disabled', '禁用', 'disabled');
+      break;
+    case 'radio':
+      push(p.checked === true ? (zh ? '选中' : 'checked') : null);
+      flag('disabled', '禁用', 'disabled');
+      break;
+    case 'button':
+      flag('disabled', '禁用', 'disabled');
+      flag('loading', '加载中', 'loading');
+      break;
+    case 'input':
+    case 'textarea':
+    case 'date':
+    case 'number':
+    case 'search':
+      flag('disabled', '禁用', 'disabled');
+      flag('error', '错误态', 'error');
+      break;
+    case 'navbar':
+      push(p.showBack !== false ? (zh ? '带返回箭头' : 'with back arrow') : zh ? '无返回箭头' : 'no back arrow');
+      push(p.showTitle !== false ? null : zh ? '隐藏标题' : 'title hidden');
+      break;
+    case 'modal':
+      push(typeof p.title === 'string' ? (zh ? `标题「${p.title}」` : `title "${p.title}"`) : null);
+      push(typeof p.content === 'string' ? (zh ? `内容「${p.content}」` : `content "${p.content}"`) : null);
+      push(typeof p.confirmText === 'string' || typeof p.cancelText === 'string' ? (zh ? `按钮「${p.confirmText ?? '确定'} / ${p.cancelText ?? '取消'}」` : `buttons "${p.confirmText ?? 'OK'} / ${p.cancelText ?? 'Cancel'}"`) : null);
+      push(p.open === false ? (zh ? '默认关闭' : 'closed by default') : null);
+      break;
+    case 'alert':
+      push(typeof p.type === 'string' ? (zh ? `类型 ${p.type}` : `type ${p.type}`) : null);
+      push(typeof p.title === 'string' ? (zh ? `标题「${p.title}」` : `title "${p.title}"`) : null);
+      break;
+    case 'collapse':
+      push(typeof p.title === 'string' ? (zh ? `标题「${p.title}」` : `title "${p.title}"`) : null);
+      push(p.expanded === false ? (zh ? '默认收起' : 'collapsed by default') : zh ? '默认展开' : 'expanded by default');
+      break;
+    case 'carousel':
+      push(zh ? `${numOf(p.slides) ?? 3} 张轮播` : `${numOf(p.slides) ?? 3} slides`);
+      push(quotedList(p.labels) ? (zh ? `内容「${quotedList(p.labels)}」` : `slides [${quotedList(p.labels)}]`) : null);
+      break;
+    case 'tree':
+      push(zh ? `${numOf(p.depth) ?? 2} 级树` : `depth ${numOf(p.depth) ?? 2}`);
+      push(quotedList(p.labels) ? (zh ? `节点「${quotedList(p.labels)}」` : `nodes [${quotedList(p.labels)}]`) : null);
+      break;
+    case 'badge':
+      push(numOf(p.count) !== null ? (zh ? `数值 ${numOf(p.count)}` : `count ${numOf(p.count)}`) : null);
+      flag('dot', '仅红点', 'dot only');
+      break;
+    case 'avatar':
+      push(typeof p.initial === 'string' ? (zh ? `头像字「${p.initial}」` : `initial "${p.initial}"`) : null);
+      break;
+    case 'icon':
+      push(typeof p.name === 'string' ? (zh ? `图标 ${p.name}` : `icon ${p.name}`) : null);
+      push(typeof p.state === 'string' && p.state !== 'default' ? (zh ? `状态 ${p.state}` : `state ${p.state}`) : null);
+      break;
+    case 'skeleton':
+      push(zh ? `${numOf(p.rows) ?? 3} 行占位` : `${numOf(p.rows) ?? 3} rows`);
+      break;
+    case 'upload':
+    case 'empty':
+    case 'tooltip':
+    case 'tag':
+      break;
+    default:
+      break;
+  }
+
+  return out.length > 0 ? out.join(zh ? '，' : ', ') : '';
+}
+
 function layerLine(layer: Layer, lang: PromptLang): string {
   const label = COMPONENT_CATALOG[layer.type]?.label ?? layer.type;
-  const text = textOf(layer);
+  const propsSummary = layer.type === 'group' ? '' : propsSummaryOf(layer, lang);
+  // 属性摘要已覆盖列表类内容时，不再重复输出 props.labels 作为「文案」
+  const hasOwnText = !!(layer.style.text ?? layer.style.placeholder);
+  const text = hasOwnText || !propsSummary ? textOf(layer) : '';
   const group =
     layer.type === 'group'
       ? ` · ${lang === 'zh' ? '成员' : 'members'} ${Math.max(0, pageChildCount(layer))}`
@@ -84,9 +248,9 @@ function layerLine(layer: Layer, lang: PromptLang): string {
     .filter(Boolean)
     .join(',');
   if (lang === 'zh') {
-    return `- ${label}「${layer.name}」（${layer.type}）${text ? ` 文案「${text}」` : ''} · ${pos}${group}${flags ? ` · ${flags}` : ''}`;
+    return `- ${label}「${layer.name}」（${layer.type}）${text ? ` 文案「${text}」` : ''}${propsSummary ? ` · 属性：${propsSummary}` : ''} · ${pos}${group}${flags ? ` · ${flags}` : ''}`;
   }
-  return `- ${label} "${layer.name}" (${layer.type})${text ? ` text "${text}"` : ''} · ${pos}${group}${flags ? ` · ${flags}` : ''}`;
+  return `- ${label} "${layer.name}" (${layer.type})${text ? ` text "${text}"` : ''}${propsSummary ? ` · props: ${propsSummary}` : ''} · ${pos}${group}${flags ? ` · ${flags}` : ''}`;
 }
 
 function pageChildCount(layer: Layer): number {

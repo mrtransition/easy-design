@@ -331,6 +331,35 @@ describe('schema 1.2 · 交互 / 状态 / 提示词', () => {
     expect(en).toContain('navigate to page "第二页唯一名"');
   });
 
+  it('AI 提示词：表格与各组件的关键属性完整输出', () => {
+    const file = createProjectFile('props-prompt', 'mobile');
+    const page = file.project.pages[0];
+    const table = createLayer('table', {
+      name: '库存表',
+      props: { rows: 4, columns: 3, headers: '商品,库存,操作', actions: '编辑,删除' },
+    });
+    const tabs = createLayer('tabs', { name: '状态页签', props: { items: 3, labels: '全部,待付款,已完成', activeIndex: 1 } });
+    const progress = createLayer('progress', { name: '上传进度', props: { percent: 80 } });
+    const modal = createLayer('modal', { name: '删除确认', props: { title: '删除确认', content: '删除后不可恢复', confirmText: '删除', cancelText: '取消' } });
+    page.layers = [table, tabs, progress, modal];
+
+    const zh = buildAiPrompt(file, { scope: 'project', lang: 'zh', platform: 'mobile' });
+    expect(zh).toContain('4 行 × 3 列');
+    expect(zh).toContain('表头「商品 / 库存 / 操作」');
+    expect(zh).toContain('操作列「编辑 / 删除」');
+    expect(zh).toContain('标签「全部 / 待付款 / 已完成」');
+    expect(zh).toContain('选中第 2 个');
+    expect(zh).toContain('进度 80%');
+    expect(zh).toContain('标题「删除确认」');
+    expect(zh).toContain('内容「删除后不可恢复」');
+
+    const en = buildAiPrompt(file, { scope: 'project', lang: 'en', platform: 'web' });
+    expect(en).toContain('4 rows × 3 cols');
+    expect(en).toContain('headers [商品, 库存, 操作]');
+    expect(en).toContain('actions [编辑, 删除]');
+    expect(en).toContain('80%');
+  });
+
   it('迁移入口：v1.1 原始 JSON 可直接解析到 1.2', () => {
     const raw = clone(createProjectFile('json', 'mobile')) as unknown as { schemaVersion: string };
     raw.schemaVersion = '1.1';
