@@ -24,7 +24,7 @@ describe('T02 领域模型与校验', () => {
     expect(result.ok).toBe(true);
     if (result.ok) {
       expect(result.warnings).toEqual([]);
-      expect(result.file.schemaVersion).toBe('1.1');
+      expect(result.file.schemaVersion).toBe('1.2');
       expect(result.file.project.pages.length).toBeGreaterThanOrEqual(3);
     }
   });
@@ -196,10 +196,10 @@ describe('T02 领域模型与校验', () => {
     expect(good.ok).toBe(true);
   });
 
-  it('migration：当前版本 1.1 原样返回；1.0 旧工程迁移到 1.1 并按项目画板补齐页面 device', () => {
+  it('migration：当前版本 1.2 原样返回；1.0 旧工程迁移到 1.2 并按项目画板补齐页面 device', () => {
     const file = mobileTemplate();
     const migrated = migrate(clone(file));
-    expect(migrated.schemaVersion).toBe('1.1');
+    expect(migrated.schemaVersion).toBe('1.2');
     expect(migrated.project.id).toBe(file.project.id);
 
     // 构造一份 1.0 旧工程（无页面 device 字段，schemaVersion = 1.0）
@@ -209,7 +209,7 @@ describe('T02 领域模型与校验', () => {
     const legacyResult = validateProjectFile(legacy);
     expect(legacyResult.ok).toBe(true);
     if (legacyResult.ok) {
-      expect(legacyResult.file.schemaVersion).toBe('1.1');
+      expect(legacyResult.file.schemaVersion).toBe('1.2');
       expect(legacyResult.file.project.pages.every((p) => p.device === 'phone')).toBe(true);
       expect(legacyResult.warnings).toEqual([]);
     }

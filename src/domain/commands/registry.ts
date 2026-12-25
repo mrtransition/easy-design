@@ -14,7 +14,7 @@ export { createAddLayerCommand, createAddLayersCommand } from './addLayer';
 export { createUpdateLayerCommand, createUpdateLayersCommand, createMoveLayersCommand } from './updateLayer';
 export type { LayerPatch } from './updateLayer';
 export { createDeleteLayersCommand } from './deleteLayers';
-export { createReorderLayersCommand } from './reorderLayer';
+export { createReorderLayersCommand, createMoveLayerCommand } from './reorderLayer';
 export type { ReorderMode } from './reorderLayer';
 export { createUpsertInteractionCommand, createRemoveInteractionCommand } from './addInteraction';
 export {
@@ -25,5 +25,10 @@ export {
   createReorderPagesCommand,
   createChangePageDeviceCommand,
   createSetStyleModeCommand,
+  createSetSwipeInteractionCommand,
 } from './pageOps';
 export { createUpdateTokensCommand } from './tokens';
+export { createSetThemeCommand } from './theme';
+export { createGroupLayersCommand, createUngroupLayersCommand } from './group';
+export { createTidyPageCommand } from './tidy';
+export type { TidyCommand } from './tidy';

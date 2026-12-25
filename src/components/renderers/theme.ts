@@ -56,7 +56,7 @@ export function resolveStyle(style: LayerStyle, mode: StyleMode): ResolvedStyle 
     color: lofi ? LOFI_INK : (style.color ?? '#1D2129'),
     textAlign: style.textAlign ?? 'left',
     placeholder: style.placeholder ?? '',
-    fontFamily: lofi ? LOFI_FONT : DEFAULT_FONT,
+    fontFamily: lofi ? LOFI_FONT : (style.fontFamily ?? DEFAULT_FONT),
     lofi,
   };
 }

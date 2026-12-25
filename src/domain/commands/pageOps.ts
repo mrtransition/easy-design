@@ -1,5 +1,5 @@
 import { adaptLayers } from '../responsive';
-import type { Action, DeviceKind, Page, StyleMode } from '../types';
+import type { Action, DeviceKind, Page, StyleMode, SwipeDirection } from '../types';
 import type { Command } from './registry';
 
 export function createAddPageCommand(page: Page, index?: number): Command {
@@ -114,6 +114,25 @@ export function createSetStyleModeCommand(mode: StyleMode): Command {
     name: mode === 'lofi' ? '切换线框风格' : '切换高保真风格',
     apply(draft) {
       draft.styleMode = mode;
+    },
+  };
+}
+
+/** 设置 / 清除页面某一方向的滑动交互（schema 1.2）。 */
+export function createSetSwipeInteractionCommand(
+  pageId: string,
+  direction: SwipeDirection,
+  targetPageId: string | null,
+): Command {
+  return {
+    name: targetPageId ? '设置滑动交互' : '清除滑动交互',
+    apply(draft) {
+      const page = draft.pages.find((p) => p.id === pageId);
+      if (!page) return;
+      const next = { ...(page.swipeInteractions ?? {}) };
+      if (targetPageId) next[direction] = targetPageId;
+      else delete next[direction];
+      page.swipeInteractions = Object.keys(next).length > 0 ? next : undefined;
     },
   };
 }

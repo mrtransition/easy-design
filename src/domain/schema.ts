@@ -40,7 +40,17 @@ const styleSchema = z.object({
   color: z.string().optional(),
   textAlign: z.enum(['left', 'center', 'right']).optional(),
   placeholder: z.string().optional(),
+  fontFamily: z.string().optional(),
 });
+
+const layerStatesSchema = z
+  .object({
+    hover: styleSchema.partial().optional(),
+    focus: styleSchema.partial().optional(),
+    pressed: styleSchema.partial().optional(),
+    loading: z.boolean().optional(),
+  })
+  .optional();
 
 export const layerSchema = z.object({
   id: z.string().min(1),
@@ -50,6 +60,7 @@ export const layerSchema = z.object({
     'table', 'tabs', 'tag', 'avatar', 'badge', 'stats', 'progress', 'rate', 'slider',
     'breadcrumb', 'pagination', 'steps', 'timeline', 'bottomTab', 'sidebar',
     'collapse', 'modal', 'empty', 'skeleton', 'alert', 'divider', 'carousel', 'upload', 'tree', 'tooltip',
+    'group', 'morphLoading', 'waveProgress',
   ]),
   name: z.string(),
   x: z.number().finite(),
@@ -62,7 +73,34 @@ export const layerSchema = z.object({
   style: styleSchema,
   props: z.record(z.unknown()),
   assetId: z.string().optional(),
+  parentId: z.string().optional(),
+  states: layerStatesSchema,
 });
+
+export const THEME_MODES = ['light', 'dark'] as const;
+export const THEME_CONTRASTS = ['standard', 'medium', 'high'] as const;
+export const THEME_SHAPES = ['square', 'standard', 'full'] as const;
+export const THEME_FONTS = ['system', 'rounded', 'serif', 'mono'] as const;
+export const THEME_MOTIONS = ['none', 'standard', 'expressive'] as const;
+
+const themeSchema = z.object({
+  seed: z.string().regex(/^#[0-9a-fA-F]{6}$/),
+  mode: z.enum(THEME_MODES),
+  contrast: z.enum(THEME_CONTRASTS),
+  shape: z.enum(THEME_SHAPES),
+  font: z.enum(THEME_FONTS),
+  motion: z.enum(THEME_MOTIONS),
+  preset: z.string().optional(),
+});
+
+const swipeSchema = z
+  .object({
+    left: z.string().optional(),
+    right: z.string().optional(),
+    up: z.string().optional(),
+    down: z.string().optional(),
+  })
+  .optional();
 
 const pageSchema = z.object({
   id: z.string().min(1),
@@ -74,7 +112,10 @@ const pageSchema = z.object({
     height: z.number().finite().positive(),
   }),
   layers: z.array(layerSchema),
+  swipeInteractions: swipeSchema,
 });
+
+const TRANSITIONS = ['none', 'slide-left', 'slide-right', 'slide-up', 'slide-down', 'fade', 'zoom'] as const;
 
 const actionSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('gotoPage'), targetPageId: z.string().min(1) }),
@@ -88,6 +129,7 @@ const interactionSchema = z.object({
   sourceLayerId: z.string().min(1),
   trigger: z.literal('click'),
   action: actionSchema,
+  transition: z.enum(TRANSITIONS).optional(),
 });
 
 const assetSchema = z.object({
@@ -118,6 +160,7 @@ export const tokensSchema = z
     colors: colorTokensSchema,
     radius: z.object({ sm: z.number().finite(), md: z.number().finite(), lg: z.number().finite() }).partial(),
     fontSize: z.object({ sm: z.number().finite(), md: z.number().finite(), lg: z.number().finite() }).partial(),
+    fontFamily: z.string().optional(),
   })
   .partial();
 
@@ -129,6 +172,7 @@ const projectFileSchema = z.object({
     artboardType: z.enum(['mobile', 'pad', 'web', 'admin']),
     styleMode: z.enum(['lofi', 'hifi']),
     tokens: tokensSchema.optional(),
+    theme: themeSchema.optional(),
     createdAt: z.string().min(1),
     updatedAt: z.string().min(1),
     pages: z.array(pageSchema).min(1),
@@ -194,6 +238,46 @@ export function validateProjectFile(raw: unknown): ValidationResult {
     if (page.layers.length > MAX_LAYERS_PER_PAGE) {
       return fail('E_LAYER_LIMIT', warnings, `page ${page.id} has ${page.layers.length} layers`);
     }
+  }
+
+  // 4.5) 编组完整性：清理悬空 childrenIds / parentId，保证渲染与图层面板一致。
+  for (const page of base.project.pages) {
+    const ids = new Set(page.layers.map((l) => l.id));
+    const groupIds = new Set(page.layers.filter((l) => l.type === 'group').map((l) => l.id));
+    for (const layer of page.layers) {
+      if (layer.type === 'group') {
+        const children = Array.isArray(layer.props.childrenIds)
+          ? (layer.props.childrenIds as unknown[]).filter((id): id is string => typeof id === 'string' && ids.has(id))
+          : [];
+        layer.props.childrenIds = children;
+      }
+    }
+    for (const layer of page.layers) {
+      if (layer.parentId && (!ids.has(layer.parentId) || !groupIds.has(layer.parentId))) delete layer.parentId;
+    }
+  }
+
+  // 页面级滑动交互：目标必须是存在的普通页面，否则剔除。
+  let droppedSwipes = 0;
+  for (const page of base.project.pages) {
+    const raw = page.swipeInteractions;
+    if (!raw) continue;
+    const next: typeof raw = {};
+    for (const dir of ['left', 'right', 'up', 'down'] as const) {
+      const targetId = raw[dir];
+      if (!targetId) continue;
+      const target = base.project.pages.find((p) => p.id === targetId);
+      if (target && target.kind === 'page') next[dir] = targetId;
+      else droppedSwipes += 1;
+    }
+    page.swipeInteractions = Object.keys(next).length > 0 ? next : undefined;
+  }
+  if (droppedSwipes > 0) {
+    warnings.push({
+      code: 'E_INTERACTION_DANGLING',
+      message: `已忽略 ${droppedSwipes} 个无效的滑动手势目标`,
+      count: droppedSwipes,
+    });
   }
 
   // 5) 交互校验：sourceLayerId 存在；目标页面存在且类型匹配；否则剔除并记录警告。

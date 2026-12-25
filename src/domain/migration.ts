@@ -1,7 +1,8 @@
 import { DomainError, isRecord } from './errors';
+import { DEFAULT_SEED, DEFAULT_THEME, THEME_PRESETS, isHexColor } from './theme';
 import type { DeviceKind, ProjectFile } from './types';
 
-export const CURRENT_SCHEMA_VERSION = '1.1';
+export const CURRENT_SCHEMA_VERSION = '1.2';
 
 export interface Migration {
   from: string;
@@ -20,8 +21,8 @@ function deviceForArtboardType(artboardType: unknown): DeviceKind {
  * 旧工程的页面按项目画板类型补齐 device：mobile → phone、web / admin → pc。
  */
 function migrate1_0To1_1(raw: unknown): unknown {
-  if (!isRecord(raw)) return { schemaVersion: CURRENT_SCHEMA_VERSION };
-  if (!isRecord(raw.project)) return { ...raw, schemaVersion: CURRENT_SCHEMA_VERSION };
+  if (!isRecord(raw)) return { schemaVersion: '1.1' };
+  if (!isRecord(raw.project)) return { ...raw, schemaVersion: '1.1' };
   const project = raw.project;
   const device = deviceForArtboardType(project.artboardType);
   const pages = Array.isArray(project.pages)
@@ -31,13 +32,89 @@ function migrate1_0To1_1(raw: unknown): unknown {
     : project.pages;
   return {
     ...raw,
-    schemaVersion: CURRENT_SCHEMA_VERSION,
+    schemaVersion: '1.1',
     project: { ...project, pages },
   };
 }
 
+function seedFromTokens(tokens: unknown): string {
+  if (isRecord(tokens) && isRecord(tokens.colors) && isHexColor(tokens.colors.primary)) {
+    return tokens.colors.primary.toUpperCase();
+  }
+  return DEFAULT_SEED;
+}
+
+function themeForSeed(seed: string): NonNullable<ProjectFile['project']['theme']> {
+  const preset = THEME_PRESETS.find((p) => p.seed.toUpperCase() === seed.toUpperCase());
+  return {
+    ...DEFAULT_THEME,
+    seed,
+    ...(preset ? { preset: preset.key } : {}),
+  };
+}
+
+/**
+ * 1.1 → 1.2：M3 主题 + 图层状态 / 编组 + 交互转场 + 页面滑动交互。
+ * 旧版 9 色 Token 的主色作为种子色生成 M3 色板；圆角 / 字号保留，颜色交给主题。
+ * 所有新字段均为可选，旧工程打开后行为保持不变。
+ */
+function migrate1_1To1_2(raw: unknown): unknown {
+  if (!isRecord(raw)) return { schemaVersion: '1.2' };
+  if (!isRecord(raw.project)) return { ...raw, schemaVersion: '1.2' };
+  const project = raw.project;
+  const seed = seedFromTokens(project.tokens);
+
+  let tokens = project.tokens;
+  if (isRecord(tokens)) {
+    const next: Record<string, unknown> = { ...tokens };
+    delete next.colors;
+    const hasRadius = isRecord(next.radius) && Object.keys(next.radius).length > 0;
+    const hasFont = isRecord(next.fontSize) && Object.keys(next.fontSize).length > 0;
+    tokens = hasRadius || hasFont || typeof next.fontFamily === 'string' ? next : undefined;
+  }
+
+  const pages = Array.isArray(project.pages)
+    ? project.pages.map((page) => {
+        if (!isRecord(page)) return page;
+        const layers = Array.isArray(page.layers)
+          ? page.layers.map((layer) =>
+              isRecord(layer)
+                ? {
+                    ...layer,
+                    visible: typeof layer.visible === 'boolean' ? layer.visible : true,
+                    locked: typeof layer.locked === 'boolean' ? layer.locked : false,
+                  }
+                : layer,
+            )
+          : page.layers;
+        return { ...page, layers };
+      })
+    : project.pages;
+
+  const interactions = Array.isArray(project.interactions)
+    ? project.interactions.map((it) =>
+        isRecord(it) ? { ...it, transition: typeof it.transition === 'string' ? it.transition : 'none' } : it,
+      )
+    : project.interactions;
+
+  return {
+    ...raw,
+    schemaVersion: '1.2',
+    project: {
+      ...project,
+      ...(tokens !== undefined ? { tokens } : { tokens: undefined }),
+      theme: isRecord(project.theme) ? project.theme : themeForSeed(seed),
+      pages,
+      interactions,
+    },
+  };
+}
+
 /** 版本迁移表：按 from 查表循环前进，直到 CURRENT_SCHEMA_VERSION。 */
-export const MIGRATIONS: Migration[] = [{ from: '1.0', to: '1.1', run: migrate1_0To1_1 }];
+export const MIGRATIONS: Migration[] = [
+  { from: '1.0', to: '1.1', run: migrate1_0To1_1 },
+  { from: '1.1', to: '1.2', run: migrate1_1To1_2 },
+];
 
 function readVersion(raw: unknown): string {
   if (!isRecord(raw) || typeof raw.schemaVersion !== 'string') {

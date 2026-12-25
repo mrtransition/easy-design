@@ -1,4 +1,5 @@
-import type { DesignTokens, DesignTokensPatch, Layer, LayerStyle, Project } from './types';
+import type { DesignTokens, DesignTokensPatch, Layer, LayerStyle, Project, ProjectTheme } from './types';
+import { themeFontFamily, themeOf, tokensFromTheme } from './theme';
 
 export const DEFAULT_TOKENS: DesignTokens = {
   colors: {
@@ -14,26 +15,40 @@ export const DEFAULT_TOKENS: DesignTokens = {
   },
   radius: { sm: 4, md: 6, lg: 8 },
   fontSize: { sm: 12, md: 14, lg: 16 },
+  fontFamily:
+    '-apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", Arial, sans-serif',
 };
 
-/** 把项目上可能不完整的 tokens 补全为完整 Token 表。 */
-export function tokensOf(project: Pick<Project, 'tokens'> | null | undefined): DesignTokens {
+/**
+ * 把项目上可能不完整的 tokens 补全为完整 Token 表。
+ * schema 1.2 起：项目带 theme 时先按种子色生成 M3 色板作为基底，再叠加 tokens 补丁；
+ * 旧工程（无 theme）继续使用 DEFAULT_TOKENS。
+ */
+export function tokensOf(project: Pick<Project, 'tokens'> & Partial<Pick<Project, 'theme'>> | null | undefined): DesignTokens {
   const patch = project?.tokens;
-  if (!patch) return DEFAULT_TOKENS;
+  const theme = project?.theme ? themeOf(project) : null;
+  const base = theme ? tokensFromTheme(theme) : DEFAULT_TOKENS;
+  if (!patch) return base;
   return {
-    colors: { ...DEFAULT_TOKENS.colors, ...(patch.colors ?? {}) },
-    radius: { ...DEFAULT_TOKENS.radius, ...(patch.radius ?? {}) },
-    fontSize: { ...DEFAULT_TOKENS.fontSize, ...(patch.fontSize ?? {}) },
+    colors: { ...base.colors, ...(patch.colors ?? {}) },
+    radius: { ...base.radius, ...(patch.radius ?? {}) },
+    fontSize: { ...base.fontSize, ...(patch.fontSize ?? {}) },
+    fontFamily: patch.fontFamily ?? (theme ? themeFontFamily(theme) : base.fontFamily),
   };
 }
 
 /** 合并 Token 补丁（供命令/设置面板使用，缺省键保留原值）。 */
-export function mergeTokens(base: DesignTokensPatch | undefined, patch: DesignTokensPatch): DesignTokensPatch {
-  const current = tokensOf({ tokens: base });
+export function mergeTokens(
+  base: DesignTokensPatch | undefined,
+  patch: DesignTokensPatch,
+  theme?: ProjectTheme,
+): DesignTokensPatch {
+  const current = tokensOf(theme ? { tokens: base, theme } : { tokens: base });
   return {
     colors: { ...current.colors, ...(patch.colors ?? {}) },
     radius: { ...current.radius, ...(patch.radius ?? {}) },
     fontSize: { ...current.fontSize, ...(patch.fontSize ?? {}) },
+    fontFamily: patch.fontFamily ?? current.fontFamily,
   };
 }
 
@@ -107,6 +122,7 @@ export function resolveTokenStyle(style: LayerStyle, tokens: DesignTokens): Laye
     else if (style.fontSize === 14) next.fontSize = tokens.fontSize.md;
     else if (style.fontSize === 16) next.fontSize = tokens.fontSize.lg;
   }
+  if (!style.fontFamily && tokens.fontFamily) next.fontFamily = tokens.fontFamily;
   return next;
 }
 
@@ -118,7 +134,8 @@ export function resolveLayerTokens(layer: Layer, tokens: DesignTokens): Layer {
     style.stroke === layer.style.stroke &&
     style.color === layer.style.color &&
     style.radius === layer.style.radius &&
-    style.fontSize === layer.style.fontSize;
+    style.fontSize === layer.style.fontSize &&
+    style.fontFamily === layer.style.fontFamily;
   return tokensUnchanged ? layer : { ...layer, style };
 }
 

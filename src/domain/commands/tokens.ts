@@ -7,7 +7,7 @@ export function createUpdateTokensCommand(patch: DesignTokensPatch, opts: { coal
     name: '修改设计 Token',
     coalesceKey: opts.coalesceKey,
     apply(draft) {
-      draft.tokens = mergeTokens(draft.tokens, patch);
+      draft.tokens = mergeTokens(draft.tokens, patch, draft.theme);
     },
   };
 }

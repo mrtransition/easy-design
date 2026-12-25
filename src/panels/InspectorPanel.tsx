@@ -1,19 +1,17 @@
-import { AlignCenter, AlignLeft, AlignRight, ImageUp, Palette, RotateCcw } from 'lucide-react';
+import { AlignCenter, AlignLeft, AlignRight, ImageUp } from 'lucide-react';
 import type { ChangeEvent } from 'react';
 import { COMPONENT_CATALOG } from '../components/catalog';
 import {
   createChangePageDeviceCommand,
+  createSetSwipeInteractionCommand,
   createUpdateLayerCommand,
   createUpdateLayersCommand,
   createUpdatePageCommand,
-  createUpdateTokensCommand,
 } from '../domain/commands/registry';
 import type { LayerPatch } from '../domain/commands/registry';
 import { createAsset } from '../domain/factory';
 import { DEVICE_LABELS, DEVICE_ORDER, deviceOfPage, nextArtboardForDevice } from '../domain/responsive';
-import { DEFAULT_TOKENS, tokensOf } from '../domain/tokens';
-import type { DesignTokensPatch } from '../domain/types';
-import type { DeviceKind, Layer, LayerStyle, Page } from '../domain/types';
+import type { DeviceKind, Layer, LayerStyle, Page, SwipeDirection } from '../domain/types';
 import { useEditorStore } from '../store/editorStore';
 import { selectCurrentPage, selectSelectedLayers } from '../store/selectors';
 import { Button } from '../ui/Button';
@@ -160,11 +158,55 @@ function PageSection({ page }: { page: Page }) {
         <p className="text-[11px] leading-5 text-zinc-400">
           图层数量 {page.layers.length} / 300{page.kind === 'page' ? ` · 当前设备：${DEVICE_LABELS[currentDevice]}` : ''}
         </p>
+        {page.kind === 'page' ? <SwipeSection page={page} /> : null}
       </div>
       <div className="px-4 py-3 text-xs leading-5 text-zinc-400">
         在画布上点击图层可编辑样式与交互；拖拽移动、拖拽手柄缩放，按住 Shift 可加选 / 锁定单轴。
       </div>
     </>
+  );
+}
+
+const SWIPE_DIRECTIONS: { dir: SwipeDirection; label: string }[] = [
+  { dir: 'left', label: '左滑' },
+  { dir: 'right', label: '右滑' },
+  { dir: 'up', label: '上滑' },
+  { dir: 'down', label: '下滑' },
+];
+
+/** 页面级滑动交互：四个方向分别指定跳转目标（预览时拖拽 / 触屏滑动触发）。 */
+function SwipeSection({ page }: { page: Page }) {
+  const project = useEditorStore((s) => s.projectFile?.project ?? null);
+  if (!project) return null;
+  const normalPages = project.pages.filter((p) => p.kind === 'page');
+  const setSwipe = (direction: SwipeDirection, targetId: string): void => {
+    useEditorStore
+      .getState()
+      .dispatch(createSetSwipeInteractionCommand(page.id, direction, targetId || null));
+  };
+  return (
+    <div className="space-y-1.5 border-t border-zinc-100 pt-2.5" data-testid="page-swipe-section">
+      <span className="text-xs text-zinc-500">滑动交互</span>
+      {SWIPE_DIRECTIONS.map(({ dir, label }) => (
+        <label key={dir} className="flex items-center gap-2">
+          <span className="w-10 shrink-0 text-[11px] text-zinc-400">{label}</span>
+          <select
+            className={selectCls}
+            aria-label={`${label}目标页面`}
+            value={page.swipeInteractions?.[dir] ?? ''}
+            onChange={(e) => setSwipe(dir, e.target.value)}
+          >
+            <option value="">无</option>
+            {normalPages.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      ))}
+      <p className="text-[11px] leading-5 text-zinc-400">预览中左右 / 上下拖拽超过 60px 即触发跳转，页面内容会跟随手指移动。</p>
+    </div>
   );
 }
 
@@ -478,6 +520,63 @@ function ImageSection({ layer }: { layer: Layer }) {
 
 // ---------------------------------------------------------------------------
 
+const STATE_LABELS: { key: 'hover' | 'focus' | 'pressed'; label: string }[] = [
+  { key: 'hover', label: '悬停' },
+  { key: 'focus', label: '聚焦' },
+  { key: 'pressed', label: '按下' },
+];
+
+/** 图层状态预设：预览中真实触发 hover / focus / pressed 样式与 loading 覆盖层。 */
+function StateSection({ layer }: { layer: Layer }) {
+  const patch = (states: LayerPatch['states'], key: string): void => {
+    useEditorStore
+      .getState()
+      .dispatch(createUpdateLayerCommand(layer.id, { states }, { name: '修改状态预设', coalesceKey: `layer:${layer.id}:states.${key}` }));
+  };
+  return (
+    <div className={cn(panelSectionCls, 'space-y-2.5')} data-testid="layer-state-section">
+      <h3 className="text-xs font-semibold text-zinc-500">状态预设</h3>
+      <div className="flex flex-wrap gap-3 text-xs text-zinc-600">
+        {STATE_LABELS.map(({ key, label }) => (
+          <label key={key} className="flex items-center gap-1.5">
+            <input type="checkbox" checked={!!layer.states?.[key]} onChange={(e) => patch({ [key]: e.target.checked ? {} : null }, key)} />
+            {label}
+          </label>
+        ))}
+        <label className="flex items-center gap-1.5">
+          <input type="checkbox" checked={!!layer.states?.loading} onChange={(e) => patch({ loading: e.target.checked }, 'loading')} />
+          加载中
+        </label>
+      </div>
+      {STATE_LABELS.map(({ key, label }) => {
+        const state = layer.states?.[key];
+        if (!state) return null;
+        return (
+          <div key={key} className="grid grid-cols-2 gap-2 rounded-md bg-zinc-50 p-2">
+            <Field label={`${label}填充`} labelWidth={48}>
+              <ColorField
+                ariaLabel={`${label}填充色`}
+                value={state.fill ?? layer.style.fill}
+                onChange={(v) => patch({ [key]: { ...state, fill: v } }, `${key}-fill`)}
+              />
+            </Field>
+            <Field label={`${label}文字`} labelWidth={48}>
+              <ColorField
+                ariaLabel={`${label}文字色`}
+                value={state.color ?? layer.style.color}
+                onChange={(v) => patch({ [key]: { ...state, color: v } }, `${key}-color`)}
+              />
+            </Field>
+          </div>
+        );
+      })}
+      <p className="text-[11px] leading-5 text-zinc-400">状态只影响预览与导出效果，不改变图层基础样式；编组选中时按成员分别设置。</p>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+
 function SingleLayerSection({ layer }: { layer: Layer }) {
   const meta = COMPONENT_CATALOG[layer.type];
   const patch = (p: LayerPatch, key: string, name = '修改图层属性'): void => {
@@ -521,6 +620,7 @@ function SingleLayerSection({ layer }: { layer: Layer }) {
       </div>
 
       {layer.type === 'image' ? <ImageSection layer={layer} /> : null}
+      <StateSection layer={layer} />
       <StyleControls layer={layer} />
       <PropControls layer={layer} />
 
@@ -580,96 +680,6 @@ function MultiSection({ selected }: { selected: Layer[] }) {
  * 右侧属性面板：无选中显示页面设置；单选按组件类型动态渲染字段；多选只显示共有可编辑字段。
  * 所有修改只经 dispatch(Command) 写入（输入类字段按 500ms 合并为一步撤销）。
  */
-const TOKEN_COLORS: { key: keyof ReturnType<typeof tokensOf>['colors']; label: string }[] = [
-  { key: 'primary', label: '主色' },
-  { key: 'success', label: '成功' },
-  { key: 'warning', label: '警告' },
-  { key: 'danger', label: '危险' },
-  { key: 'text', label: '正文' },
-  { key: 'textSecondary', label: '次要文字' },
-  { key: 'border', label: '边框' },
-  { key: 'surface', label: '表面' },
-  { key: 'background', label: '背景' },
-];
-
-/** 项目级设计 Token：统一修改后所有引用默认色/圆角/字号的图层即时生效（可撤销）。 */
-function TokensSection() {
-  const project = useEditorStore((s) => s.projectFile?.project ?? null);
-  if (!project) return null;
-  const tokens = tokensOf(project);
-  const patch = (next: DesignTokensPatch, key: string): void => {
-    useEditorStore.getState().dispatch(createUpdateTokensCommand(next, { coalesceKey: `tokens:${key}` }));
-  };
-  return (
-    <details className={cn(panelSectionCls, 'group')} data-testid="token-section">
-      <summary className="flex cursor-pointer select-none items-center justify-between text-xs font-semibold text-zinc-500">
-        <span className="flex items-center gap-1.5">
-          <Palette size={13} />
-          设计 Token
-        </span>
-        <span className="text-[10px] font-normal text-zinc-400">颜色 / 圆角 / 字号</span>
-      </summary>
-      <div className="mt-3 space-y-2.5">
-        <p className="text-[11px] font-medium text-zinc-400">颜色</p>
-        {TOKEN_COLORS.map(({ key, label }) => (
-          <Field key={key} label={label} labelWidth={56}>
-            <ColorField
-              ariaLabel={`Token ${label}`}
-              value={tokens.colors[key]}
-              onChange={(v) => patch({ colors: { [key]: v } }, `color-${key}`)}
-            />
-          </Field>
-        ))}
-        <p className="pt-1 text-[11px] font-medium text-zinc-400">圆角</p>
-        <Field label="小 / 中 / 大" labelWidth={56}>
-          {(['sm', 'md', 'lg'] as const).map((k) => (
-            <NumberField
-              key={k}
-              ariaLabel={`Token 圆角 ${k}`}
-              value={tokens.radius[k]}
-              min={0}
-              max={64}
-              step={1}
-              onChange={(v) => patch({ radius: { [k]: v } }, `radius-${k}`)}
-            />
-          ))}
-        </Field>
-        <p className="pt-1 text-[11px] font-medium text-zinc-400">字号</p>
-        <Field label="小 / 中 / 大" labelWidth={56}>
-          {(['sm', 'md', 'lg'] as const).map((k) => (
-            <NumberField
-              key={k}
-              ariaLabel={`Token 字号 ${k}`}
-              value={tokens.fontSize[k]}
-              min={8}
-              max={72}
-              step={1}
-              onChange={(v) => patch({ fontSize: { [k]: v } }, `font-${k}`)}
-            />
-          ))}
-        </Field>
-        <button
-          type="button"
-          className="inline-flex items-center gap-1 text-[11px] text-zinc-500 hover:text-blue-600"
-          onClick={() =>
-            patch(
-              {
-                colors: { ...DEFAULT_TOKENS.colors },
-                radius: { ...DEFAULT_TOKENS.radius },
-                fontSize: { ...DEFAULT_TOKENS.fontSize },
-              },
-              'reset',
-            )
-          }
-        >
-          <RotateCcw size={12} />
-          恢复默认 Token
-        </button>
-      </div>
-    </details>
-  );
-}
-
 export function InspectorPanel() {
   const page = useEditorStore(selectCurrentPage);
   const selected = useEditorStore(selectSelectedLayers);
@@ -691,7 +701,6 @@ export function InspectorPanel() {
       {selected.length === 0 && page ? <PageSection page={page} /> : null}
       {single ? <SingleLayerSection key={single.id} layer={single} /> : null}
       {selected.length > 1 ? <MultiSection selected={selected} /> : null}
-      <TokensSection />
     </div>
   );
 }

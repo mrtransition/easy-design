@@ -5,3 +5,5 @@ public/runtime.js
 *.local
 .DS_Store
 .ccgui/
+# 本地参考代码（外部项目源码，不纳入本仓库）
+others/

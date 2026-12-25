@@ -6,8 +6,9 @@
   justify-content: center;
   overflow: hidden;
   background: #eef0f3;
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', Arial, sans-serif;
-  color: #1d2129;
+  font-family: var(--m3-font, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', Arial, sans-serif);
+  color: var(--m3-on-surface, #1d2129);
+  --lp-ease: cubic-bezier(0.2, 0, 0, 1);
 }
 
 .lp-stage {
@@ -39,7 +40,6 @@
   border-radius: 22px;
 }
 
-/* 听筒：位于设备外壳的顶部边框内，不遮挡画板内容 */
 .lp-notch {
   position: absolute;
   top: 4px;
@@ -53,20 +53,25 @@
   pointer-events: none;
 }
 
-.lp-device--pad .lp-notch {
+.lp-pad__camera {
+  position: absolute;
   top: 5px;
+  left: 50%;
+  z-index: 30;
   width: 9px;
   height: 9px;
   margin-left: -4.5px;
   border-radius: 50%;
   background: #39404f;
+  box-shadow: inset 0 0 0 2px #232a36;
+  pointer-events: none;
 }
 
 .lp-device--phone .lp-screen {
   border-radius: 36px;
 }
 
-/* PC：浏览器窗口外壳（标题栏 40px + 地址栏占位） */
+/* PC：浏览器窗口外壳（标签栏 + 地址栏 64px） */
 .lp-pc {
   position: absolute;
   left: 0;
@@ -84,13 +89,70 @@
 
 .lp-pc__bar {
   display: flex;
-  flex: 0 0 40px;
+  flex: 0 0 64px;
+  flex-direction: column;
+  background: #dfe3e8;
+  border-bottom: 1px solid #cfd4da;
+}
+
+.lp-pc__tabs {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  height: 34px;
+  padding: 0 12px;
+}
+
+.lp-pc__tab {
+  display: flex;
   align-items: center;
-  gap: 10px;
-  box-sizing: border-box;
-  padding: 0 14px;
+  gap: 8px;
+  max-width: 240px;
+  height: 28px;
+  padding: 0 12px;
+  border-radius: 8px 8px 0 0;
+  background: #ffffff;
+  color: #475467;
+  font-size: 11px;
+  box-shadow: 0 -1px 0 rgba(16, 24, 40, 0.06);
+}
+
+.lp-pc__tab-icon {
+  display: block;
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  background: var(--m3-primary, #1677ff);
+  opacity: 0.85;
+}
+
+.lp-pc__tab-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lp-pc__tab-add {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  margin-bottom: 2px;
+  border-radius: 6px;
+  color: #667085;
+  font-size: 15px;
+  line-height: 1;
+}
+
+.lp-pc__toolbar {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px;
   background: #eef0f3;
-  border-bottom: 1px solid #dde1e6;
+  border-top: 1px solid #d5dae0;
 }
 
 .lp-pc__dots {
@@ -113,6 +175,13 @@
 
 .lp-pc__dots i:nth-child(3) {
   background: #28c840;
+}
+
+.lp-pc__nav {
+  flex-shrink: 0;
+  color: #98a2b3;
+  font-size: 16px;
+  line-height: 1;
 }
 
 .lp-pc__url {
@@ -146,10 +215,17 @@
   border-radius: 0;
 }
 
+.lp-page-anim,
+.lp-anim {
+  position: absolute;
+  inset: 0;
+}
+
 .lp-layers {
   position: absolute;
   inset: 0;
   overflow: hidden;
+  touch-action: none;
 }
 
 .lp-layer {
@@ -161,6 +237,15 @@
 
 .lp-layer--interactive {
   cursor: pointer;
+}
+
+/* M3 状态层：无自定义状态时，hover / pressed 提供默认视觉反馈 */
+.lp-layer--interactive:hover {
+  filter: brightness(0.97);
+}
+
+.lp-layer--interactive:active {
+  filter: brightness(0.94);
 }
 
 .lp-popup-root {
@@ -176,18 +261,172 @@
   position: absolute;
   inset: 0;
   background: rgba(0, 0, 0, 0.45);
+  animation: lp-fade-in 180ms var(--lp-ease);
 }
 
 .lp-popup {
   position: relative;
   overflow: hidden;
-  background: #ffffff;
-  border-radius: 14px;
+  background: var(--m3-surface, #ffffff);
+  border-radius: var(--m3-radius-lg, 14px);
   box-shadow: 0 16px 48px rgba(0, 0, 0, 0.22);
+  animation: lp-popup-in 220ms var(--lp-ease);
 }
 
 .lp-popup__layers {
   position: absolute;
   inset: 0;
   overflow: hidden;
+}
+
+/* 手机 / 平板模拟状态栏与底部手势条（覆盖层，不参与点击） */
+.lp-statusbar {
+  position: absolute;
+  left: 0;
+  top: 0;
+  right: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 26px;
+  padding: 0 18px;
+  box-sizing: border-box;
+  color: var(--m3-on-surface, #1d2129);
+  pointer-events: none;
+  text-shadow: 0 1px 2px rgba(255, 255, 255, 0.5);
+}
+
+.lp-statusbar__time {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.2px;
+}
+
+.lp-statusbar__icons {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  opacity: 0.85;
+}
+
+.lp-homebar {
+  position: absolute;
+  left: 50%;
+  bottom: 7px;
+  z-index: 20;
+  width: 34%;
+  max-width: 128px;
+  height: 4px;
+  margin-left: -17%;
+  border-radius: 999px;
+  background: var(--m3-on-surface, #1d2129);
+  opacity: 0.35;
+  pointer-events: none;
+}
+
+/* 页面转场（时长由内联 animationDuration 控制） */
+.lp-anim {
+  animation-timing-function: var(--lp-ease);
+  animation-fill-mode: both;
+  animation-duration: 0ms;
+}
+
+.lp-anim--slide-left {
+  animation-name: lp-slide-left;
+}
+
+.lp-anim--slide-right {
+  animation-name: lp-slide-right;
+}
+
+.lp-anim--slide-up {
+  animation-name: lp-slide-up;
+}
+
+.lp-anim--slide-down {
+  animation-name: lp-slide-down;
+}
+
+.lp-anim--fade {
+  animation-name: lp-fade-in;
+}
+
+.lp-anim--zoom {
+  animation-name: lp-zoom-in;
+}
+
+@keyframes lp-slide-left {
+  from {
+    transform: translateX(100%);
+    opacity: 0.6;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+@keyframes lp-slide-right {
+  from {
+    transform: translateX(-100%);
+    opacity: 0.6;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+@keyframes lp-slide-up {
+  from {
+    transform: translateY(100%);
+    opacity: 0.6;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+@keyframes lp-slide-down {
+  from {
+    transform: translateY(-100%);
+    opacity: 0.6;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+@keyframes lp-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes lp-zoom-in {
+  from {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes lp-popup-in {
+  from {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
 }

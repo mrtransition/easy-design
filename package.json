@@ -1,9 +1,9 @@
 {
   "name": "easy-design",
   "private": true,
-  "version": "1.1.0",
+  "version": "1.2.0",
   "license": "MIT",
-  "description": "轻量原型设计工具（本地优先版）：拖拽搭页面、连点击交互、本地保存、导出离线演示包与 HTML 草图，支持手机 / 平板 / PC 多端草图",
+  "description": "轻量原型设计工具（本地优先版）：拖拽搭页面、连点击交互、本地保存、导出离线演示包与 HTML 草图，支持手机 / 平板 / PC 多端草图、M3 主题与 AI 提示词导出",
   "type": "module",
   "scripts": {
     "dev": "npm run build:runtime && vite",

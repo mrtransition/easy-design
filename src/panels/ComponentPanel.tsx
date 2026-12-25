@@ -18,6 +18,7 @@ import {
   LayoutPanelTop,
   List,
   ListOrdered,
+  Loader2,
   MessageSquare,
   Minus,
   PanelLeft,
@@ -38,6 +39,7 @@ import {
   Type,
   Upload,
   User,
+  Waves,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
@@ -104,6 +106,8 @@ const ICONS: Record<string, LucideIcon> = {
   MessageSquare,
   LayoutGrid,
   AppWindow,
+  Loader2,
+  Waves,
 };
 
 const CATEGORY_ORDER: ComponentCategory[] = ['基础', '表单', '数据', '导航', '反馈'];
@@ -283,7 +287,8 @@ function CustomDraggableItem({
 export function ComponentPanel() {
   const styleMode = useEditorStore(selectStyleMode);
   const tokenPatch = useEditorStore((s) => s.projectFile?.project.tokens);
-  const tokens = useMemo(() => tokensOf({ tokens: tokenPatch }), [tokenPatch]);
+  const theme = useEditorStore((s) => s.projectFile?.project.theme);
+  const tokens = useMemo(() => tokensOf({ tokens: tokenPatch, theme }), [tokenPatch, theme]);
   const [query, setQuery] = useState('');
   const [favOnly, setFavOnly] = useState(false);
   const [favorites, setFavorites] = useState<string[]>(() => listFavorites());

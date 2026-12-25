@@ -20,6 +20,12 @@ export function createReorderLayersCommand(pageId: string, layerIds: string[], m
       const page = draft.pages.find((p) => p.id === pageId);
       if (!page) return;
       const ids = new Set(layerIds);
+      for (const layer of page.layers) {
+        if (layer.type === 'group' && ids.has(layer.id)) {
+          const children = Array.isArray(layer.props.childrenIds) ? (layer.props.childrenIds as string[]) : [];
+          for (const id of children) ids.add(id);
+        }
+      }
       if (!page.layers.some((l) => ids.has(l.id))) return;
 
       if (mode === 'front' || mode === 'back') {
@@ -47,6 +53,33 @@ export function createReorderLayersCommand(pageId: string, layerIds: string[], m
           }
         }
       }
+    },
+  };
+}
+
+/** 图层面板拖拽排序：把 activeId 移动到 overId 之前 / 之后（组图层只移动自身）。 */
+export function createMoveLayerCommand(
+  pageId: string,
+  activeId: string,
+  overId: string,
+  position: 'before' | 'after' = 'after',
+): Command {
+  return {
+    name: '调整图层顺序',
+    apply(draft) {
+      const page = draft.pages.find((p) => p.id === pageId);
+      if (!page || activeId === overId) return;
+      const layers = page.layers;
+      const from = layers.findIndex((l) => l.id === activeId);
+      if (from < 0) return;
+      const [moved] = layers.splice(from, 1);
+      const overIndex = layers.findIndex((l) => l.id === overId);
+      if (overIndex < 0) {
+        layers.splice(from, 0, moved);
+        return;
+      }
+      const insertAt = position === 'before' ? overIndex : overIndex + 1;
+      layers.splice(insertAt, 0, moved);
     },
   };
 }

@@ -1,5 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { LayerRenderer } from '../components/renderers';
+import { magnetMergedIds } from '../domain/magnet';
 import { DEVICE_LABELS, deviceOfPage } from '../domain/responsive';
 import { tokensOf } from '../domain/tokens';
 import type { Action, DeviceKind, Layer, Page, Project, ProjectFile } from '../domain/types';
@@ -31,15 +32,23 @@ body{margin:0;background:#EEF0F3;color:#1D2129;font-family:-apple-system,BlinkMa
 .frame--phone{padding:12px;background:#111827;border-radius:44px}
 .frame--pad{padding:16px;background:#161B26;border-radius:34px}
 .frame--pc{background:#fff;border:1px solid #D0D5DD;border-radius:10px;overflow:hidden;box-shadow:0 12px 40px rgba(15,23,42,.12)}
-.frame__bar{display:flex;align-items:center;gap:10px;height:40px;padding:0 14px;background:#EEF0F3;border-bottom:1px solid #DDE1E6}
+.frame__tabs{display:flex;align-items:flex-end;gap:4px;height:34px;padding:0 12px;background:#DFE3E8}
+.frame__tab{display:inline-flex;align-items:center;gap:8px;max-width:240px;height:28px;padding:0 12px;border-radius:8px 8px 0 0;background:#fff;color:#475467;font-size:11px}
+.frame__tab i{display:block;width:12px;height:12px;border-radius:3px;background:#1677FF;opacity:.85}
+.frame__tab-add{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;margin-bottom:2px;border-radius:6px;color:#667085;font-size:15px}
+.frame__bar{display:flex;align-items:center;gap:8px;height:30px;padding:0 12px;background:#EEF0F3;border-top:1px solid #D5DAE0;border-bottom:1px solid #DDE1E6}
 .frame__dots{display:flex;gap:6px;flex-shrink:0}
 .frame__dots i{display:block;width:10px;height:10px;border-radius:50%;background:#FF5F57}
 .frame__dots i:nth-child(2){background:#FEBC2E}
 .frame__dots i:nth-child(3){background:#28C840}
-.frame__url{flex:1;min-width:0;height:24px;line-height:24px;padding:0 10px;border-radius:6px;background:#fff;color:#667085;font-size:11px;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.frame__nav{color:#98A2B3;font-size:15px;line-height:1}
+.frame__url{flex:1;min-width:0;height:22px;line-height:22px;padding:0 10px;border-radius:6px;background:#fff;color:#667085;font-size:11px;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .screen-body{position:relative;overflow:hidden;background:#fff}
 .frame--phone .screen-body{border-radius:36px}
 .frame--pad .screen-body{border-radius:22px}
+.statusbar{position:absolute;left:0;right:0;top:0;z-index:5;display:flex;align-items:center;justify-content:space-between;height:26px;padding:0 18px;box-sizing:border-box;font-size:11px;font-weight:600;color:#1D2129;pointer-events:none;text-shadow:0 1px 2px rgba(255,255,255,.6)}
+.statusbar span:last-child{font-weight:500;opacity:.8;letter-spacing:1px}
+.homebar{position:absolute;left:50%;bottom:7px;z-index:5;width:34%;max-width:128px;height:4px;margin-left:-17%;border-radius:999px;background:#1D2129;opacity:.35;pointer-events:none}
 .doc-foot{max-width:1560px;margin:0 auto;padding:0 32px 40px;color:#98A2B3;font-size:12px;line-height:1.7}
 @media print{body{background:#fff}.doc-pages{display:none}}
 `;
@@ -58,10 +67,15 @@ function actionText(action: Action, pages: Page[]): string {
   }
 }
 
-function renderLayer(layer: Layer, styleMode: Project['styleMode'], file: ProjectFile): string {
-  if (!layer.visible) return '';
+function renderLayer(layer: Layer, styleMode: Project['styleMode'], file: ProjectFile, zeroRadius = false): string {
+  if (!layer.visible || layer.type === 'group') return '';
   const content = renderToStaticMarkup(
-    <LayerRenderer layer={layer} styleMode={styleMode} assets={file.assets} tokens={tokensOf(file.project)} />,
+    <LayerRenderer
+      layer={zeroRadius ? { ...layer, style: { ...layer.style, radius: 0 } } : layer}
+      styleMode={styleMode}
+      assets={file.assets}
+      tokens={tokensOf(file.project)}
+    />,
   );
   const opacity = Math.max(0, Math.min(1, (layer.style.opacity ?? 100) / 100));
   const attrs = [
@@ -76,11 +90,16 @@ function renderLayer(layer: Layer, styleMode: Project['styleMode'], file: Projec
 function pageFrame(page: Page, device: DeviceKind, inner: string, project: Project): string {
   const w = page.artboard.width;
   const h = page.artboard.height;
-  const body = `<div class="screen-body" style="width:${w}px;height:${h}px">${inner}</div>`;
+  const overlay =
+    device === 'phone' || device === 'pad'
+      ? '<div class="statusbar"><span>9:41</span><span>信号 · 5G · 100%</span></div><div class="homebar"></div>'
+      : '';
+  const body = `<div class="screen-body" style="width:${w}px;height:${h}px">${inner}${overlay}</div>`;
   if (device === 'pc') {
     return (
       `<div class="frame frame--pc" style="width:${w}px">` +
-      `<div class="frame__bar"><span class="frame__dots"><i></i><i></i><i></i></span>` +
+      `<div class="frame__tabs"><span class="frame__tab"><i></i>${escapeHtml(project.name)}</span><span class="frame__tab-add">+</span></div>` +
+      `<div class="frame__bar"><span class="frame__dots"><i></i><i></i><i></i></span><span class="frame__nav">‹</span><span class="frame__nav">›</span>` +
       `<span class="frame__url">${escapeHtml(project.name)} · 原型草图预览</span></div>${body}</div>`
     );
   }
@@ -95,7 +114,16 @@ function buildSection(
 ): string {
   const device = deviceOfPage(page, project);
   const styleMode = project.styleMode;
-  const layers = page.layers.map((layer) => renderLayer(layer, styleMode, file)).join('');
+  const merged = magnetMergedIds(page.layers);
+  const groups = new Map(page.layers.filter((l) => l.type === 'group').map((l) => [l.id, l]));
+  const layers = page.layers
+    .filter((layer) => {
+      if (layer.type === 'group') return false;
+      const group = layer.parentId ? groups.get(layer.parentId) : undefined;
+      return layer.visible && group?.visible !== false;
+    })
+    .map((layer) => renderLayer(layer, styleMode, file, merged.has(layer.id)))
+    .join('');
   const layerIds = new Set(page.layers.map((l) => l.id));
   const layerName = new Map(page.layers.map((l) => [l.id, l.name]));
   const flows = project.interactions
@@ -104,6 +132,12 @@ function buildSection(
       const source = layerName.get(it.sourceLayerId) ?? '图层';
       return `${source} → ${actionText(it.action, project.pages)}`;
     });
+  for (const dir of ['left', 'right', 'up', 'down'] as const) {
+    const target = page.swipeInteractions?.[dir];
+    if (!target) continue;
+    const label = dir === 'left' ? '左滑' : dir === 'right' ? '右滑' : dir === 'up' ? '上滑' : '下滑';
+    flows.push(`${label} → 跳转到「${project.pages.find((p) => p.id === target)?.name ?? '?'}」`);
+  }
   const notes = flows.length > 0 ? `交互：${flows.join('；')}` : '交互：无';
   const sizeText = `${page.artboard.width} × ${page.artboard.height}`;
   const tagText = page.kind === 'popup' ? `弹窗 · ${sizeText}` : `${DEVICE_LABELS[device]} · ${sizeText}`;

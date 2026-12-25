@@ -257,7 +257,7 @@ describe('T09 预览运行时（PreviewApp）', () => {
     expect(pageId(container)).toBe(nextPage.id);
   });
 
-  it('web 项目使用 PC 浏览器外壳（1440×900 画板 + 40px 标题栏）', () => {
+  it('web 项目使用 PC 浏览器外壳（1440×900 画板 + 64px 标签与地址栏）', () => {
     const web = createTemplateProjectFile('Web 预览', 'web');
     const { container } = render(<PreviewApp file={web} />);
     const frame = container.querySelector('[data-testid="lp-frame"]') as HTMLElement;
@@ -265,7 +265,7 @@ describe('T09 预览运行时（PreviewApp）', () => {
     expect(frame.className).not.toContain('lp-device');
     expect(frame.getAttribute('data-frame-device')).toBe('pc');
     expect(frame.style.width).toBe('1440px');
-    expect(frame.style.height).toBe('940px');
+    expect(frame.style.height).toBe('964px');
     expect(container.querySelector('[data-testid="lp-pc-bar"]')).not.toBeNull();
     // 首页 → 立即体验 → 产品详情 → 返回首页
     const homePage = web.project.pages.find((p) => p.name === '官网首页')!;
@@ -321,7 +321,7 @@ describe('T09 预览运行时（PreviewApp）', () => {
     const pcFrame = container.querySelector('[data-testid="lp-frame"]') as HTMLElement;
     expect(pcFrame.className).toContain('lp-pc');
     expect(pcFrame.style.width).toBe('1440px');
-    expect(pcFrame.style.height).toBe('940px');
+    expect(pcFrame.style.height).toBe('964px');
     const bgPc = container.querySelector(`[data-testid="lp-page"] [data-layer-name="页面背景"]`) as HTMLElement;
     expect(bgPc.style.width).toBe('1440px');
     // 预览点击仍可跳转（登录按钮已按 PC 适配居中，按适配后的坐标点击 → 首页）
@@ -332,7 +332,7 @@ describe('T09 预览运行时（PreviewApp）', () => {
     });
     expect(pageId(container)).toBe(file.project.pages.find((p) => p.name === '首页')!.id);
     // 原工程数据未被预览适配改动
-    expect(file.schemaVersion).toBe('1.1');
+    expect(file.schemaVersion).toBe('1.2');
     expect(file.project.pages[0].artboard).toEqual({ width: 375, height: 812 });
     expect(file.project.pages[0].device).toBe('phone');
   });

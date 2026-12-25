@@ -11,109 +11,133 @@ import { ListRenderer } from './ListRenderer';
 import { NavbarRenderer } from './NavbarRenderer';
 import { RectRenderer } from './RectRenderer';
 import { TextRenderer } from './TextRenderer';
+import { MorphLoadingRenderer, WaveProgressRenderer } from './MotionRenderers';
 import type { RendererProps } from './types';
 import { DEFAULT_TOKENS, resolveLayerTokens } from '../../domain/tokens';
+import { applyInteractionState, LoadingOverlay } from './state';
 
-/**
- * 图层渲染器入口：按 layer.type 分发。
- * 所有渲染器只接收 (layer, styleMode, assets, tokens)，纯展示、不持有交互逻辑。
- * Token 在渲染前解析（只影响展示，不改写图层数据）。
- */
-export function LayerRenderer(props: RendererProps) {
-  const tokens = props.tokens ?? DEFAULT_TOKENS;
-  const resolvedLayer = resolveLayerTokens(props.layer, tokens);
-  const nextProps: RendererProps = resolvedLayer === props.layer ? { ...props, tokens } : { ...props, layer: resolvedLayer, tokens };
-  switch (nextProps.layer.type) {
+function renderByType(props: RendererProps) {
+  switch (props.layer.type) {
     case 'rect':
-      return <RectRenderer {...nextProps} />;
+      return <RectRenderer {...props} />;
     case 'text':
-      return <TextRenderer {...nextProps} />;
+      return <TextRenderer {...props} />;
     case 'button':
-      return <ButtonRenderer {...nextProps} />;
+      return <ButtonRenderer {...props} />;
     case 'input':
-      return <InputRenderer {...nextProps} />;
+      return <InputRenderer {...props} />;
     case 'image':
-      return <ImageRenderer {...nextProps} />;
+      return <ImageRenderer {...props} />;
     case 'list':
-      return <ListRenderer {...nextProps} />;
+      return <ListRenderer {...props} />;
     case 'navbar':
-      return <NavbarRenderer {...nextProps} />;
+      return <NavbarRenderer {...props} />;
     case 'card':
-      return <CardRenderer {...nextProps} />;
+      return <CardRenderer {...props} />;
     case 'icon':
-      return <IconRenderer {...nextProps} />;
+      return <IconRenderer {...props} />;
     case 'select':
-      return <SelectRenderer {...nextProps} />;
+      return <SelectRenderer {...props} />;
     case 'textarea':
-      return <TextareaRenderer {...nextProps} />;
+      return <TextareaRenderer {...props} />;
     case 'switch':
-      return <SwitchRenderer {...nextProps} />;
+      return <SwitchRenderer {...props} />;
     case 'checkbox':
-      return <CheckboxRenderer {...nextProps} />;
+      return <CheckboxRenderer {...props} />;
     case 'radio':
-      return <RadioRenderer {...nextProps} />;
+      return <RadioRenderer {...props} />;
     case 'date':
-      return <DateRenderer {...nextProps} />;
+      return <DateRenderer {...props} />;
     case 'number':
-      return <NumberRenderer {...nextProps} />;
+      return <NumberRenderer {...props} />;
     case 'search':
-      return <SearchRenderer {...nextProps} />;
+      return <SearchRenderer {...props} />;
     case 'table':
-      return <TableRenderer {...nextProps} />;
+      return <TableRenderer {...props} />;
     case 'tabs':
-      return <TabsRenderer {...nextProps} />;
+      return <TabsRenderer {...props} />;
     case 'tag':
-      return <TagRenderer {...nextProps} />;
+      return <TagRenderer {...props} />;
     case 'avatar':
-      return <AvatarRenderer {...nextProps} />;
+      return <AvatarRenderer {...props} />;
     case 'badge':
-      return <BadgeRenderer {...nextProps} />;
+      return <BadgeRenderer {...props} />;
     case 'stats':
-      return <StatsRenderer {...nextProps} />;
+      return <StatsRenderer {...props} />;
     case 'progress':
-      return <ProgressRenderer {...nextProps} />;
+      return <ProgressRenderer {...props} />;
     case 'rate':
-      return <RateRenderer {...nextProps} />;
+      return <RateRenderer {...props} />;
     case 'slider':
-      return <SliderRenderer {...nextProps} />;
+      return <SliderRenderer {...props} />;
     case 'breadcrumb':
-      return <BreadcrumbRenderer {...nextProps} />;
+      return <BreadcrumbRenderer {...props} />;
     case 'pagination':
-      return <PaginationRenderer {...nextProps} />;
+      return <PaginationRenderer {...props} />;
     case 'steps':
-      return <StepsRenderer {...nextProps} />;
+      return <StepsRenderer {...props} />;
     case 'timeline':
-      return <TimelineRenderer {...nextProps} />;
+      return <TimelineRenderer {...props} />;
     case 'bottomTab':
-      return <BottomTabRenderer {...nextProps} />;
+      return <BottomTabRenderer {...props} />;
     case 'sidebar':
-      return <SidebarRenderer {...nextProps} />;
+      return <SidebarRenderer {...props} />;
     case 'collapse':
-      return <CollapseRenderer {...nextProps} />;
+      return <CollapseRenderer {...props} />;
     case 'modal':
-      return <ModalRenderer {...nextProps} />;
+      return <ModalRenderer {...props} />;
     case 'empty':
-      return <EmptyRenderer {...nextProps} />;
+      return <EmptyRenderer {...props} />;
     case 'skeleton':
-      return <SkeletonRenderer {...nextProps} />;
+      return <SkeletonRenderer {...props} />;
     case 'alert':
-      return <AlertRenderer {...nextProps} />;
+      return <AlertRenderer {...props} />;
     case 'divider':
-      return <DividerRenderer {...nextProps} />;
+      return <DividerRenderer {...props} />;
     case 'carousel':
-      return <CarouselRenderer {...nextProps} />;
+      return <CarouselRenderer {...props} />;
     case 'upload':
-      return <UploadRenderer {...nextProps} />;
+      return <UploadRenderer {...props} />;
     case 'tree':
-      return <TreeRenderer {...nextProps} />;
+      return <TreeRenderer {...props} />;
     case 'tooltip':
-      return <TooltipRenderer {...nextProps} />;
+      return <TooltipRenderer {...props} />;
+    case 'morphLoading':
+      return <MorphLoadingRenderer {...props} />;
+    case 'waveProgress':
+      return <WaveProgressRenderer {...props} />;
+    case 'group':
+      return null;
     default:
       return null;
   }
 }
 
+/**
+ * 图层渲染器入口：按 layer.type 分发。
+ * 所有渲染器只接收 (layer, styleMode, assets, tokens, state)，纯展示、不持有交互逻辑。
+ * 渲染前依次合并交互状态预设与设计 Token（只影响展示，不改写图层数据）。
+ */
+export function LayerRenderer(props: RendererProps) {
+  const tokens = props.tokens ?? DEFAULT_TOKENS;
+  const stated = applyInteractionState(props.layer, props.state);
+  const resolvedLayer = resolveLayerTokens(stated, tokens);
+  const nextProps: RendererProps = resolvedLayer === props.layer ? { ...props, tokens } : { ...props, layer: resolvedLayer, tokens };
+  const content = renderByType(nextProps);
+  if (nextProps.layer.states?.loading) {
+    return (
+      <div style={{ position: 'relative', width: '100%', height: '100%' }}>
+        {content}
+        <LoadingOverlay color={tokens.colors.primary} />
+      </div>
+    );
+  }
+  return content;
+}
+
 export type { RendererProps } from './types';
+export type { InteractionState } from './types';
 export { ICON_COMPONENTS } from './IconRenderer';
 export { resolveStyle, borderOf } from './theme';
 export { Spinner } from './state';
+export { MorphLoadingRenderer, WaveProgressRenderer } from './MotionRenderers';

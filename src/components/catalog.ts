@@ -273,8 +273,11 @@ export const COMPONENT_CATALOG: Record<LayerType, ComponentMeta> = {
     defaultSize: { width: 300, height: 140 },
     defaultStyle: { fill: '#FFFFFF', radius: 8, stroke: '#E5E6EB', strokeWidth: 1, opacity: 100 },
     styleKeys: ['fill', 'stroke', 'strokeWidth', 'radius', 'opacity'],
-    defaultProps: { shadow: true },
-    propFields: [{ key: 'shadow', label: '显示阴影', kind: 'boolean' }],
+    defaultProps: { shadow: true, elevation: 1 },
+    propFields: [
+      { key: 'shadow', label: '显示阴影', kind: 'boolean' },
+      { key: 'elevation', label: '阴影层级（0–3）', kind: 'number', min: 0, max: 3, step: 1 },
+    ],
   },
   icon: {
     type: 'icon',
@@ -809,6 +812,52 @@ export const COMPONENT_CATALOG: Record<LayerType, ComponentMeta> = {
     propFields: [{ key: 'text', label: '文本', kind: 'text' }],
     category: '反馈',
   },
+  // ---- schema 1.2：编组与 M3 特色动效 ----
+  group: {
+    type: 'group',
+    label: '编组',
+    icon: 'SquareStack',
+    defaultSize: { width: 200, height: 120 },
+    defaultStyle: { opacity: 100 },
+    styleKeys: [],
+    defaultProps: { childrenIds: [] },
+    propFields: [],
+    category: '基础',
+  },
+  morphLoading: {
+    type: 'morphLoading',
+    label: '形变加载',
+    icon: 'Loader2',
+    defaultSize: { width: 56, height: 56 },
+    defaultStyle: { fill: '#1677FF', color: '#1677FF', radius: 8, opacity: 100 },
+    styleKeys: ['fill', 'color', 'radius', 'opacity'],
+    defaultProps: { speed: 1 },
+    propFields: [{ key: 'speed', label: '速度倍率', kind: 'number', min: 0.5, max: 3, step: 0.1 }],
+    category: '反馈',
+  },
+  waveProgress: {
+    type: 'waveProgress',
+    label: '波浪进度',
+    icon: 'Waves',
+    defaultSize: { width: 240, height: 28 },
+    defaultStyle: { fill: '#1677FF', color: '#1677FF', radius: 12, opacity: 100 },
+    styleKeys: ['fill', 'color', 'radius', 'opacity'],
+    defaultProps: { value: 60, shape: 'linear', showLabel: true },
+    propFields: [
+      { key: 'value', label: '进度（0–100）', kind: 'number', min: 0, max: 100, step: 1 },
+      {
+        key: 'shape',
+        label: '形态',
+        kind: 'select',
+        options: [
+          { value: 'linear', label: '线性' },
+          { value: 'circular', label: '圆形' },
+        ],
+      },
+      { key: 'showLabel', label: '显示百分比', kind: 'boolean' },
+    ],
+    category: '反馈',
+  },
 };
 
 /** 组件面板顺序：基础 → 表单 → 数据 → 导航 → 反馈 */
@@ -855,6 +904,8 @@ export const COMPONENT_LIST: readonly ComponentMeta[] = [
   COMPONENT_CATALOG.upload,
   COMPONENT_CATALOG.tree,
   COMPONENT_CATALOG.tooltip,
+  COMPONENT_CATALOG.morphLoading,
+  COMPONENT_CATALOG.waveProgress,
 ];
 
 export const LAYER_TYPES: readonly LayerType[] = COMPONENT_LIST.map((c) => c.type);

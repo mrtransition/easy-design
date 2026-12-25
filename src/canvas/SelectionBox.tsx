@@ -41,7 +41,7 @@ export function SelectionBox({ selectedLayers, scale, getRect }: SelectionBoxPro
   const maxY = Math.max(...rects.map((r) => r.rect.y + r.rect.height));
   const union: RectPreview = { x: minX, y: minY, width: maxX - minX, height: maxY - minY };
 
-  const single = rects.length === 1 && !rects[0].layer.locked;
+  const single = rects.length === 1 && !rects[0].layer.locked && rects[0].layer.type !== 'group';
   const boxStyle: CSSProperties = {
     position: 'absolute',
     border: `${line}px solid #1677FF`,

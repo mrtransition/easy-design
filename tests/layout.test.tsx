@@ -1,22 +1,48 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { EditorLayout } from '../src/app/layout/EditorLayout';
 import { createProjectFile } from '../src/domain/factory';
 import { Splitter } from '../src/ui/Splitter';
 import { useEditorStore } from '../src/store/editorStore';
 
+beforeEach(() => {
+  localStorage.clear();
+});
+
 describe('编辑器主页布局', () => {
-  it('组件库与页面树不再共用一列，页面树独立位于右侧分区', () => {
+  it('左栏 Tab 化：组件库与页面树在同一侧栏，通过 Tab 切换；右栏为属性 / 交互 / 主题', () => {
     useEditorStore.getState().loadProject(createProjectFile('layout-test', 'mobile'));
     render(<EditorLayout />);
 
     const left = screen.getByTestId('editor-left-dock');
     const right = screen.getByTestId('editor-right-dock');
     expect(left).toContainElement(screen.getByTestId('component-panel'));
-    expect(left).not.toContainElement(screen.getByTestId('page-tree'));
-    expect(right).toContainElement(screen.getByTestId('page-tree'));
-    expect(right).not.toContainElement(screen.getByTestId('component-panel'));
-    expect(screen.getAllByRole('separator')).toHaveLength(3);
+    expect(right).toContainElement(screen.getByTestId('inspector-panel'));
+    expect(screen.queryByTestId('page-tree')).toBeNull();
+
+    fireEvent.click(screen.getByTestId('left-tab-pages'));
+    expect(left).toContainElement(screen.getByTestId('page-tree'));
+    expect(screen.queryByTestId('component-panel')).toBeNull();
+
+    fireEvent.click(screen.getByTestId('left-tab-layers'));
+    expect(left).toContainElement(screen.getByTestId('layers-panel'));
+
+    fireEvent.click(screen.getByTestId('right-tab-theme'));
+    expect(right).toContainElement(screen.getByTestId('theme-panel'));
+    expect(screen.queryByTestId('inspector-panel')).toBeNull();
+
+    // 左右各一条可拖拽分隔条
+    expect(screen.getAllByRole('separator')).toHaveLength(2);
+  });
+
+  it('侧栏可收起为图标栏，并可再次展开', () => {
+    useEditorStore.getState().loadProject(createProjectFile('layout-collapse', 'mobile'));
+    render(<EditorLayout />);
+    fireEvent.click(screen.getByTestId('left-collapse'));
+    expect(screen.getByTestId('left-rail-components')).toBeInTheDocument();
+    expect(screen.queryByTestId('component-panel')).toBeNull();
+    fireEvent.click(screen.getByTestId('left-rail-layers'));
+    expect(screen.getByTestId('layers-panel')).toBeInTheDocument();
   });
 
   it('分隔条支持键盘微调与边界钳制', () => {

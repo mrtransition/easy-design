@@ -1,9 +1,11 @@
 import { useDroppable } from '@dnd-kit/core';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent } from 'react';
 import { cn } from '../ui/cn';
 import { createMoveLayersCommand, createUpdateLayerCommand } from '../domain/commands/registry';
-import { layersInRect } from '../domain/queries';
+import { magnetMergedIds } from '../domain/magnet';
+import { effectiveLayerFlags, expandGroupSelection, layersInRect } from '../domain/queries';
+import { themeOf } from '../domain/theme';
 import { tokensOf } from '../domain/tokens';
 import type { Layer } from '../domain/types';
 import { useEditorStore } from '../store/editorStore';
@@ -74,6 +76,7 @@ export function Canvas() {
   const [preview, setPreview] = useState<Preview | null>(null);
   const [guides, setGuides] = useState<Guide[]>([]);
   const [marquee, setMarquee] = useState<RectPreview | null>(null);
+  const [vpSize, setVpSize] = useState({ width: 0, height: 0 });
 
   const page = useEditorStore(selectCurrentPage);
   const projectFile = useEditorStore((s) => s.projectFile);
@@ -84,6 +87,13 @@ export function Canvas() {
   const styleMode = useEditorStore(selectStyleMode);
   const selectedLayers = useEditorStore(selectSelectedLayers);
   const projectTokens = tokensOf(projectFile?.project);
+  const projectTheme = themeOf(projectFile?.project);
+  const dark = projectTheme.mode === 'dark';
+  const mergedIds = useMemo(() => magnetMergedIds(page?.layers ?? []), [page?.layers]);
+  const groupById = useMemo(
+    () => new Map((page?.layers ?? []).filter((l) => l.type === 'group').map((l) => [l.id, l])),
+    [page?.layers],
+  );
 
   const { setNodeRef, isOver } = useDroppable({ id: CANVAS_DROPPABLE_ID });
 
@@ -99,13 +109,23 @@ export function Canvas() {
   const artboardW = page?.artboard.width ?? 0;
   const artboardH = page?.artboard.height ?? 0;
 
-  // 视图适配：项目加载、切换页面、画板尺寸变化、点击「适应画布」时重新居中
+  // 视口尺寸变化（窗口缩放、桌面/移动端布局切换）时重新适配
+  useEffect(() => {
+    const vp = viewportRef.current;
+    if (!vp || typeof ResizeObserver === 'undefined') return undefined;
+    const ro = new ResizeObserver(() => setVpSize({ width: vp.clientWidth, height: vp.clientHeight }));
+    ro.observe(vp);
+    return () => ro.disconnect();
+  }, []);
+
+  // 视图适配：项目加载、切换页面、画板尺寸变化、视口尺寸变化、点击「适应画布」时重新居中
   useEffect(() => {
     const vp = viewportRef.current;
     if (!vp || !pageId || artboardW <= 0 || artboardH <= 0) return;
+    if (vp.clientWidth <= 0 || vp.clientHeight <= 0) return;
     const view = fitViewport({ width: vp.clientWidth, height: vp.clientHeight }, { width: artboardW, height: artboardH });
     useEditorStore.getState().setView(view.scale, view.offset);
-  }, [fitNonce, pageId, artboardW, artboardH]);
+  }, [fitNonce, pageId, artboardW, artboardH, vpSize.width, vpSize.height]);
 
   // 滚轮：Ctrl/⌘ + 滚轮缩放（以指针为不动点，步进 0.1）；普通滚轮纵向滚动；Shift + 滚轮横向滚动
   useEffect(() => {
@@ -216,7 +236,8 @@ export function Canvas() {
       const handle = handleEl.getAttribute('data-handle') as ResizeHandle | null;
       const layerId = handleEl.getAttribute('data-layer-id');
       const layer = currentPage.layers.find((l) => l.id === layerId);
-      if (handle && layer && !layer.locked) {
+      const flags = layer ? effectiveLayerFlags(currentPage, layer) : null;
+      if (handle && layer && flags && !flags.locked && layer.type !== 'group') {
         const origin: RectPreview = { x: layer.x, y: layer.y, width: layer.width, height: layer.height };
         dragRef.current = { kind: 'resize', pointerId: e.pointerId, start: canvasPoint, handle, layerId: layer.id, origin, rect: origin };
         vp.setPointerCapture(e.pointerId);
@@ -225,33 +246,41 @@ export function Canvas() {
       return;
     }
 
-    // 3) 命中图层
+    // 3) 命中图层（编组成员选择整组）
     const layerEl = target?.closest?.('[data-layer-id]');
     if (layerEl) {
       const layerId = layerEl.getAttribute('data-layer-id') ?? '';
       const layer = currentPage.layers.find((l) => l.id === layerId);
-      if (!layer || !layer.visible || layer.locked) return; // 锁定 / 隐藏图层不可选
+      if (!layer) return;
+      const flags = effectiveLayerFlags(currentPage, layer);
+      if (!flags.visible || flags.locked || layer.type === 'group') return; // 组图层无视觉，不直接命中
+      const selectId = layer.parentId ?? layerId;
 
       if (e.shiftKey) {
-        const next = state.selectedLayerIds.includes(layerId)
-          ? state.selectedLayerIds.filter((id) => id !== layerId)
-          : [...state.selectedLayerIds, layerId];
+        const next = state.selectedLayerIds.includes(selectId)
+          ? state.selectedLayerIds.filter((id) => id !== selectId)
+          : [...state.selectedLayerIds, selectId];
         state.select(next);
         e.preventDefault();
         return;
       }
 
       let ids: string[];
-      if (state.selectedLayerIds.includes(layerId)) {
+      if (state.selectedLayerIds.includes(selectId)) {
         ids = state.selectedLayerIds;
       } else {
-        state.select([layerId]);
-        ids = [layerId];
+        state.select([selectId]);
+        ids = [selectId];
       }
 
-      const movable = new Set(ids);
+      const movable = new Set(expandGroupSelection(currentPage, ids));
+      // 编组图层自身也随成员一起移动，保持包围盒一致
+      for (const id of ids) {
+        const selected = currentPage.layers.find((l) => l.id === id);
+        if (selected?.type === 'group') movable.add(id);
+      }
       const origins: RectLike[] = currentPage.layers
-        .filter((l) => movable.has(l.id) && l.visible && !l.locked)
+        .filter((l) => movable.has(l.id) && effectiveLayerFlags(currentPage, l).visible && !effectiveLayerFlags(currentPage, l).locked)
         .map((l) => ({ id: l.id, x: l.x, y: l.y, width: l.width, height: l.height }));
       if (origins.length === 0) return;
 
@@ -395,7 +424,7 @@ export function Canvas() {
       setMarquee(null);
       if (!drag.moved || !currentPage) return;
       const rect = normalizeRect(drag.start, drag.current);
-      const hits = layersInRect(currentPage, rect).map((l) => l.id);
+      const hits = layersInRect(currentPage, rect).map((l) => l.parentId ?? l.id);
       state.select([...drag.additiveIds, ...hits]);
       return;
     }
@@ -441,8 +470,8 @@ export function Canvas() {
       className={cn('relative min-w-0 flex-1 select-none overflow-hidden')}
       style={{
         cursor,
-        backgroundColor: isOver ? '#EAF3FF' : '#F6F7F9',
-        backgroundImage: isOver ? undefined : 'radial-gradient(rgba(148, 163, 184, 0.35) 1px, transparent 1px)',
+        backgroundColor: isOver ? (dark ? '#1B2A44' : '#EAF3FF') : dark ? '#121014' : '#F6F7F9',
+        backgroundImage: isOver ? undefined : `radial-gradient(${dark ? 'rgba(120,110,140,0.35)' : 'rgba(148, 163, 184, 0.35)'} 1px, transparent 1px)`,
         backgroundSize: '20px 20px',
         touchAction: 'none',
       }}
@@ -486,24 +515,30 @@ export function Canvas() {
                 top: 0,
                 width: artboardW,
                 height: artboardH,
-                background: '#FFFFFF',
+                background: projectTokens.colors.surface,
                 overflow: 'hidden',
-                boxShadow: '0 2px 6px rgba(16,24,40,0.06), 0 12px 32px rgba(16,24,40,0.08)',
+                boxShadow: dark
+                  ? '0 2px 8px rgba(0,0,0,0.5), 0 16px 40px rgba(0,0,0,0.35)'
+                  : '0 2px 6px rgba(16,24,40,0.06), 0 12px 32px rgba(16,24,40,0.08)',
               }}
             >
               {page.layers.map((layer) => {
+                if (layer.type === 'group') return null;
                 const rectOverride = preview?.kind === 'resize' && preview.layerId === layer.id ? preview.rect : null;
                 const moveDelta =
                   preview?.kind === 'move' && preview.ids.includes(layer.id) ? { dx: preview.dx, dy: preview.dy } : null;
+                const parentHidden = layer.parentId ? groupById.get(layer.parentId)?.visible === false : false;
+                const displayLayer = parentHidden ? { ...layer, visible: false } : layer;
                 return (
                   <LayerView
                     key={layer.id}
-                    layer={layer}
+                    layer={displayLayer}
                     styleMode={styleMode}
                     assets={projectFile?.assets}
                     tokens={projectTokens}
                     rectOverride={rectOverride}
                     moveDelta={moveDelta}
+                    zeroRadius={mergedIds.has(layer.id)}
                   />
                 );
               })}

@@ -2,6 +2,9 @@ import { downloadBlob, downloadBytes } from '../exporter/download';
 import { buildHtmlSketch } from '../exporter/htmlSketch';
 import { buildOfflineBundle, fetchRuntimeJs } from '../exporter/offlineBundle';
 import { exportArtboardPng, pngFileName } from '../exporter/png';
+import { buildAiPrompt } from '../exporter/prompt';
+import type { PromptLang, PromptScope } from '../exporter/prompt';
+import { deviceOfPage } from '../domain/responsive';
 import type { ProjectFile } from '../domain/types';
 import { useEditorStore } from '../store/editorStore';
 import { fileAdapter, localAdapter } from '../storage';
@@ -90,4 +93,53 @@ export async function exportCurrentPagePng(): Promise<void> {
   } catch (err) {
     toastError(err);
   }
+}
+
+async function writeClipboard(text: string): Promise<boolean> {
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch {
+    /* 回退到 execCommand */
+  }
+  try {
+    const area = document.createElement('textarea');
+    area.value = text;
+    area.style.position = 'fixed';
+    area.style.opacity = '0';
+    document.body.appendChild(area);
+    area.select();
+    const ok = document.execCommand('copy');
+    area.remove();
+    return ok;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * 生成并复制 AI 提示词（本地生成、零网络请求）。
+ * 平台按当前页设备自动判断：手机 / 平板 → 移动端，PC → Web。
+ */
+export async function copyAiPrompt(
+  scope: PromptScope = 'project',
+  lang: PromptLang = 'zh',
+): Promise<string | null> {
+  const state = useEditorStore.getState();
+  const file = state.projectFile;
+  if (!file) return null;
+  const page = file.project.pages.find((p) => p.id === state.currentPageId) ?? file.project.pages[0];
+  const device = page ? deviceOfPage(page, file.project) : 'pc';
+  const prompt = buildAiPrompt(file, {
+    scope,
+    lang,
+    platform: device === 'pc' ? 'web' : 'mobile',
+    pageId: page?.id,
+  });
+  const ok = await writeClipboard(prompt);
+  if (ok) toastSuccess(`已复制${scope === 'page' ? '当前页' : '全项目'} AI 提示词（${lang === 'zh' ? '中文' : 'English'}），可直接粘贴给 AI`);
+  else toastError(new Error('复制失败，请检查浏览器剪贴板权限'));
+  return prompt;
 }

@@ -2,13 +2,16 @@ import { useEffect } from 'react';
 import {
   createAddLayersCommand,
   createDeleteLayersCommand,
+  createGroupLayersCommand,
   createMoveLayersCommand,
   createReorderLayersCommand,
+  createUngroupLayersCommand,
 } from '../../domain/commands/registry';
 import type { ReorderMode } from '../../domain/commands/registry';
 import { createId } from '../../domain/factory';
+import { groupMembers } from '../../domain/queries';
 import { MAX_LAYERS_PER_PAGE } from '../../domain/schema';
-import type { Layer } from '../../domain/types';
+import type { Layer, Page } from '../../domain/types';
 import { useEditorStore } from '../../store/editorStore';
 import { selectCurrentPage, selectSelectedLayers } from '../../store/selectors';
 import { toastWarning } from '../../ui/Toast';
@@ -24,6 +27,8 @@ export const SHORTCUTS: { keys: string; label: string }[] = [
   { keys: 'Ctrl/⌘ + A', label: '全选当前页图层' },
   { keys: '方向键 / Shift + 方向键', label: '移动 1px / 10px' },
   { keys: 'Ctrl/⌘ + ] / [', label: '上移一层 / 下移一层' },
+  { keys: 'Ctrl/⌘ + G', label: '编组' },
+  { keys: 'Ctrl/⌘ + Shift + G', label: '解组' },
   { keys: '空格 + 拖拽', label: '平移画布' },
   { keys: 'Ctrl/⌘ + 滚轮', label: '缩放画布（±0.1）' },
   { keys: 'Ctrl/⌘ + S', label: '保存到本地' },
@@ -38,6 +43,62 @@ function cloneLayer(layer: Layer): Layer {
   return JSON.parse(JSON.stringify(layer)) as Layer;
 }
 
+/** 选中集合展开为实际图层（编组选中时包含其全部成员与组图层本身，保持 z 序）。 */
+function collectLayers(page: Page, ids: string[]): Layer[] {
+  const set = new Set<string>();
+  for (const id of ids) {
+    set.add(id);
+    const layer = page.layers.find((l) => l.id === id);
+    if (layer?.type === 'group') for (const member of groupMembers(page, id)) set.add(member.id);
+  }
+  return page.layers.filter((l) => set.has(l.id));
+}
+
+/** 复制一组图层并生成新 id，同时重映射 parentId / childrenIds。 */
+function cloneLayersWithNewIds(layers: Layer[]): Layer[] {
+  const idMap = new Map(layers.map((l) => [l.id, createId('l')]));
+  return layers.map((layer) => {
+    const copy = cloneLayer(layer);
+    copy.id = idMap.get(layer.id) as string;
+    if (copy.parentId) {
+      const nextParent = idMap.get(copy.parentId);
+      if (nextParent) copy.parentId = nextParent;
+      else delete copy.parentId;
+    }
+    if (copy.type === 'group') {
+      const children = Array.isArray(copy.props.childrenIds) ? (copy.props.childrenIds as string[]) : [];
+      copy.props.childrenIds = children.map((id) => idMap.get(id)).filter((id): id is string => !!id);
+    }
+    return copy;
+  });
+}
+
+function groupSelection(): void {
+  const state = useEditorStore.getState();
+  const page = selectCurrentPage(state);
+  if (!page) return;
+  const ids = selectSelectedLayers(state)
+    .filter((l) => !l.locked && l.type !== 'group')
+    .map((l) => l.id);
+  if (ids.length < 2) {
+    toastWarning('请至少选中两个图层再编组');
+    return;
+  }
+  state.dispatch(createGroupLayersCommand(page.id, ids));
+  state.select([]);
+}
+
+function ungroupSelection(): void {
+  const state = useEditorStore.getState();
+  const page = selectCurrentPage(state);
+  if (!page) return;
+  const ids = selectSelectedLayers(state)
+    .filter((l) => l.type === 'group')
+    .map((l) => l.id);
+  if (ids.length === 0) return;
+  state.dispatch(createUngroupLayersCommand(ids));
+}
+
 function isEditableTarget(target: EventTarget | null): boolean {
   return (
     target instanceof HTMLElement &&
@@ -47,7 +108,9 @@ function isEditableTarget(target: EventTarget | null): boolean {
 
 function copySelection(): Layer[] {
   const state = useEditorStore.getState();
-  const selected = selectSelectedLayers(state);
+  const page = selectCurrentPage(state);
+  if (!page) return [];
+  const selected = collectLayers(page, selectSelectedLayers(state).map((l) => l.id));
   clipboard = selected.map(cloneLayer);
   pasteCount = 0;
   return selected;
@@ -74,25 +137,25 @@ function pasteClipboard(): void {
   }
   pasteCount += 1;
   const offset = 10 * pasteCount;
-  // 新 id；交互不复制（交互按 sourceLayerId 索引，新图层天然无交互）
-  const additions: Layer[] = clipboard.map((l) => ({ ...cloneLayer(l), id: createId('l'), x: l.x + offset, y: l.y + offset }));
+  // 新 id（编组内 id 同步重映射）；交互不复制（交互按 sourceLayerId 索引，新图层天然无交互）
+  const additions: Layer[] = cloneLayersWithNewIds(clipboard).map((l) => ({ ...l, x: l.x + offset, y: l.y + offset }));
   state.dispatch(createAddLayersCommand(page.id, additions, { name: '粘贴图层' }));
-  state.select(additions.map((l) => l.id));
+  state.select(additions.filter((l) => !l.parentId).map((l) => l.id));
 }
 
 function duplicateSelection(): void {
   const state = useEditorStore.getState();
   const page = selectCurrentPage(state);
   if (!page) return;
-  const selected = selectSelectedLayers(state).filter((l) => !l.locked);
+  const selected = collectLayers(page, selectSelectedLayers(state).filter((l) => !l.locked).map((l) => l.id));
   if (selected.length === 0) return;
   if (page.layers.length + selected.length > MAX_LAYERS_PER_PAGE) {
     toastWarning('当前页元素过多，建议拆分为多个页面');
     return;
   }
-  const additions: Layer[] = selected.map((l) => ({ ...cloneLayer(l), id: createId('l'), x: l.x + 10, y: l.y + 10 }));
+  const additions: Layer[] = cloneLayersWithNewIds(selected).map((l) => ({ ...l, x: l.x + 10, y: l.y + 10 }));
   state.dispatch(createAddLayersCommand(page.id, additions, { name: '原地复制' }));
-  state.select(additions.map((l) => l.id));
+  state.select(additions.filter((l) => !l.parentId).map((l) => l.id));
 }
 
 function nudge(dx: number, dy: number): void {
@@ -127,7 +190,8 @@ function selectAll(): void {
   state.select(
     page.layers
       .filter((l) => l.visible && !l.locked)
-      .map((l) => l.id),
+      .map((l) => l.parentId ?? l.id)
+      .filter((id, i, arr) => arr.indexOf(id) === i),
   );
 }
 
@@ -206,6 +270,12 @@ export function useEditorShortcuts(): void {
         if (key === '[') {
           e.preventDefault();
           reorder('backward');
+          return;
+        }
+        if (lower === 'g') {
+          e.preventDefault();
+          if (e.shiftKey) ungroupSelection();
+          else groupSelection();
           return;
         }
         return;

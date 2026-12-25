@@ -1,9 +1,10 @@
 import { AlertCircle } from 'lucide-react';
 import type { CSSProperties } from 'react';
-import type { DesignTokens } from '../../domain/types';
+import type { DesignTokens, Layer } from '../../domain/types';
 import { DEFAULT_TOKENS } from '../../domain/tokens';
 import { borderOf } from './theme';
 import type { ResolvedStyle } from './theme';
+import type { InteractionState } from './types';
 
 /** 无 CSS keyframes 依赖的加载指示器（HTML/SVG 均可动画） */
 export function Spinner({ size = 14, color = 'currentColor' }: { size?: number; color?: string }) {
@@ -51,4 +52,33 @@ export function DisabledHint({ show, color, style }: { show: boolean; color: str
 export function ErrorIcon({ show, color }: { show: boolean; color: string }) {
   if (!show) return null;
   return <AlertCircle size={14} color={color} style={{ flexShrink: 0 }} />;
+}
+
+/** 合并图层状态预设（hover / focus / pressed）：只覆盖样式，不改写图层数据。 */
+export function applyInteractionState(layer: Layer, state: InteractionState | undefined): Layer {
+  if (!state) return layer;
+  const patch = layer.states?.[state];
+  if (!patch) return layer;
+  return { ...layer, style: { ...layer.style, ...patch } };
+}
+
+/** 状态加载中：在组件上方叠加 M3 圆形加载层。 */
+export function LoadingOverlay({ color }: { color: string }) {
+  return (
+    <div
+      data-state="loading"
+      style={{
+        position: 'absolute',
+        inset: 0,
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        background: 'rgba(255,255,255,0.72)',
+        borderRadius: 'inherit',
+        zIndex: 2,
+      }}
+    >
+      <Spinner size={16} color={color} />
+    </div>
+  );
 }

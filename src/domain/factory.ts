@@ -1,6 +1,7 @@
 import { COMPONENT_CATALOG } from '../components/catalog';
 import { nextLayerSeq } from './queries';
 import { DEVICE_OF_ARTBOARD } from './responsive';
+import { DEFAULT_THEME } from './theme';
 import type {
   Action,
   ArtboardType,
@@ -17,7 +18,7 @@ import type {
   StyleMode,
 } from './types';
 
-export const APP_VERSION = '1.1.0';
+export const APP_VERSION = '1.2.0';
 
 /** 画板家族预设：手机、平板、PC 网页、PC 后台（四种新建模板） */
 export const ARTBOARD_PRESETS: Record<ArtboardType, { width: number; height: number; label: string; description: string }> = {
@@ -70,6 +71,7 @@ export interface CreateLayerOptions {
   style?: Partial<LayerStyle>;
   props?: Record<string, unknown>;
   assetId?: string;
+  states?: Layer['states'];
 }
 
 export function createLayer(type: LayerType, opts: CreateLayerOptions = {}): Layer {
@@ -90,6 +92,7 @@ export function createLayer(type: LayerType, opts: CreateLayerOptions = {}): Lay
     props: { ...meta.defaultProps, ...(opts.props ?? {}) },
   };
   if (opts.assetId !== undefined) layer.assetId = opts.assetId;
+  if (opts.states !== undefined) layer.states = opts.states;
   return layer;
 }
 
@@ -110,7 +113,33 @@ export function createPage(
 }
 
 export function createInteraction(sourceLayerId: string, action: Action): Interaction {
-  return { id: createId('x'), sourceLayerId, trigger: 'click', action };
+  return { id: createId('x'), sourceLayerId, trigger: 'click', action, transition: 'none' };
+}
+
+/** 编组图层：无视觉内容，记录成员 id 与包围盒，成员保留在 page.layers 中并携带 parentId。 */
+export function createGroupLayer(
+  children: Layer[],
+  opts: { id?: string; name?: string } = {},
+): Layer {
+  const minX = Math.min(...children.map((l) => l.x));
+  const minY = Math.min(...children.map((l) => l.y));
+  const maxX = Math.max(...children.map((l) => l.x + l.width));
+  const maxY = Math.max(...children.map((l) => l.y + l.height));
+  return {
+    id: opts.id ?? createId('l'),
+    type: 'group',
+    name: opts.name ?? '编组',
+    x: Number.isFinite(minX) ? minX : 0,
+    y: Number.isFinite(minY) ? minY : 0,
+    width: Math.max(1, Number.isFinite(maxX - minX) ? maxX - minX : 1),
+    height: Math.max(1, Number.isFinite(maxY - minY) ? maxY - minY : 1),
+    rotation: 0,
+    visible: true,
+    locked: false,
+    style: {},
+    props: { childrenIds: children.map((l) => l.id) },
+    states: {},
+  };
 }
 
 export function createAsset(mime: string, dataBase64: string, width: number, height: number): Asset {
@@ -126,6 +155,7 @@ export function createBlankProject(name: string, artboardType: ArtboardType, sty
     name: name.trim() || '未命名项目',
     artboardType,
     styleMode,
+    theme: { ...DEFAULT_THEME },
     createdAt: now,
     updatedAt: now,
     pages: [page],
@@ -134,7 +164,7 @@ export function createBlankProject(name: string, artboardType: ArtboardType, sty
 }
 
 export function wrapProjectFile(project: Project, assets: Record<AssetId, Asset> = {}): ProjectFile {
-  return { schemaVersion: '1.1', project, assets };
+  return { schemaVersion: '1.2', project, assets };
 }
 
 export function createProjectFile(name: string, artboardType: ArtboardType, styleMode: StyleMode = 'hifi'): ProjectFile {

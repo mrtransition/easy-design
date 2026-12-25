@@ -1,4 +1,5 @@
 import { createRoot } from 'react-dom/client';
+import { CURRENT_SCHEMA_VERSION, migrateToCurrent } from '../domain/migration';
 import type { Asset, ProjectFile } from '../domain/types';
 import { PreviewApp } from './PreviewApp';
 
@@ -9,14 +10,27 @@ import { PreviewApp } from './PreviewApp';
 function normalize(raw: unknown): ProjectFile | null {
   if (!raw || typeof raw !== 'object') return null;
   const obj = raw as Record<string, unknown>;
+  const version = typeof obj.schemaVersion === 'string' ? obj.schemaVersion : CURRENT_SCHEMA_VERSION;
+  let file: ProjectFile | null = null;
   if (obj.project && typeof obj.project === 'object' && obj.project !== null) {
     const assets = obj.assets && typeof obj.assets === 'object' ? (obj.assets as Record<string, Asset>) : {};
-    return { schemaVersion: '1.1', project: obj.project as ProjectFile['project'], assets };
+    file = { schemaVersion: version, project: obj.project as ProjectFile['project'], assets } as unknown as ProjectFile;
+  } else if (Array.isArray(obj.pages)) {
+    file = {
+      schemaVersion: version,
+      project: obj as unknown as ProjectFile['project'],
+      assets: {},
+    } as unknown as ProjectFile;
   }
-  if (Array.isArray(obj.pages)) {
-    return { schemaVersion: '1.1', project: obj as unknown as ProjectFile['project'], assets: {} };
+  if (!file) return null;
+  if (version !== CURRENT_SCHEMA_VERSION) {
+    try {
+      return migrateToCurrent(file) as ProjectFile;
+    } catch {
+      return null;
+    }
   }
-  return null;
+  return file;
 }
 
 async function readProject(): Promise<ProjectFile | null> {

@@ -54,11 +54,55 @@ export function nextLayerSeq(page: Page, type: LayerType): number {
   return count + 1;
 }
 
-/** 同页中与指定矩形相交的可见、未锁定图层（框选命中）。 */
+/** 同页中与指定矩形相交的可见、未锁定图层（框选命中；编组成员继承组状态）。 */
 export function layersInRect(page: Page, rect: { x: number; y: number; width: number; height: number }, excludeIds: Iterable<string> = []): Layer[] {
   const exclude = new Set(excludeIds);
+  const groups = new Map(page.layers.filter((l) => l.type === 'group').map((l) => [l.id, l]));
   return page.layers.filter((l) => {
-    if (!l.visible || l.locked || exclude.has(l.id)) return false;
+    if (l.type === 'group' || exclude.has(l.id)) return false;
+    const group = l.parentId ? groups.get(l.parentId) : undefined;
+    if (!l.visible || l.locked || group?.visible === false || group?.locked === true) return false;
     return l.x < rect.x + rect.width && l.x + l.width > rect.x && l.y < rect.y + rect.height && l.y + l.height > rect.y;
   });
+}
+
+/** 组图层及其成员（保持 z 序）；非组返回空数组。 */
+export function groupMembers(page: Page, groupId: string): Layer[] {
+  const group = page.layers.find((l) => l.id === groupId && l.type === 'group');
+  if (!group) return [];
+  const ids = Array.isArray(group.props.childrenIds) ? (group.props.childrenIds as string[]) : [];
+  return page.layers.filter((l) => ids.includes(l.id) || l.id === groupId);
+}
+
+/** 图层所属编组图层（若有）。 */
+export function groupOfLayer(page: Page, layerId: string): Layer | undefined {
+  const layer = page.layers.find((l) => l.id === layerId);
+  if (!layer?.parentId) return undefined;
+  return page.layers.find((l) => l.id === layer.parentId && l.type === 'group');
+}
+
+/** 图层的有效可见性 / 锁定：编组成员继承组图层的隐藏与锁定。 */
+export function effectiveLayerFlags(page: Page, layer: Layer): { visible: boolean; locked: boolean } {
+  const group = layer.parentId
+    ? page.layers.find((l) => l.id === layer.parentId && l.type === 'group')
+    : undefined;
+  return {
+    visible: layer.visible && (group ? group.visible : true),
+    locked: layer.locked || (group ? group.locked : false),
+  };
+}
+
+/** 选中编组时展开为其全部成员 id（用于拖拽 / 批量操作）。 */
+export function expandGroupSelection(page: Page, layerIds: string[]): string[] {
+  const out = new Set<string>();
+  for (const id of layerIds) {
+    const layer = page.layers.find((l) => l.id === id);
+    if (!layer) continue;
+    if (layer.type === 'group') {
+      for (const member of groupMembers(page, id)) out.add(member.id);
+    } else {
+      out.add(id);
+    }
+  }
+  return [...out];
 }

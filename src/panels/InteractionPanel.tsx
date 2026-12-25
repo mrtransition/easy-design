@@ -2,10 +2,11 @@ import { Link2, Trash2 } from 'lucide-react';
 import { createRemoveInteractionCommand, createUpsertInteractionCommand } from '../domain/commands/registry';
 import { createInteraction } from '../domain/factory';
 import { findLayerInteraction, firstPageId } from '../domain/queries';
-import type { Action, Interaction } from '../domain/types';
+import type { Action, Interaction, TransitionKind } from '../domain/types';
 import { useEditorStore } from '../store/editorStore';
 import { selectSelectedLayers } from '../store/selectors';
 import { Button } from '../ui/Button';
+import { cn } from '../ui/cn';
 import { selectCls } from '../ui/styles';
 import { toastWarning } from '../ui/Toast';
 
@@ -17,6 +18,18 @@ const ACTION_LABELS: Record<Action['type'], string> = {
 };
 
 const ACTION_ORDER: Action['type'][] = ['gotoPage', 'openPopup', 'closePopup', 'goBack'];
+
+const TRANSITION_LABELS: Record<TransitionKind, string> = {
+  none: '无动画',
+  'slide-left': '向左滑入（新页从右侧进入）',
+  'slide-right': '向右滑入（新页从左侧进入）',
+  'slide-up': '向上滑入（新页从底部进入）',
+  'slide-down': '向下滑入（新页从顶部进入）',
+  fade: '淡入',
+  zoom: '放大淡入',
+};
+
+const TRANSITION_ORDER: TransitionKind[] = ['none', 'slide-left', 'slide-right', 'slide-up', 'slide-down', 'fade', 'zoom'];
 
 function summarize(interaction: Interaction, pages: { id: string; name: string }[]): string {
   const a = interaction.action;
@@ -37,7 +50,7 @@ function summarize(interaction: Interaction, pages: { id: string; name: string }
  * 交互面板：为单选图层配置 click 交互（4 种动作）。
  * 目标下拉只列合法目标：gotoPage 只列普通页面，openPopup 只列弹窗；一个图层最多一条 click 交互。
  */
-export function InteractionPanel() {
+export function InteractionPanel({ embedded = false }: { embedded?: boolean } = {}) {
   const selected = useEditorStore(selectSelectedLayers);
   const project = useEditorStore((s) => s.projectFile?.project ?? null);
   if (!project) return null;
@@ -73,7 +86,7 @@ export function InteractionPanel() {
     } else {
       action = { type: 'goBack' };
     }
-    save({ id, sourceLayerId: single.id, trigger: 'click', action });
+    save({ id, sourceLayerId: single.id, trigger: 'click', action, transition: interaction?.transition ?? 'none' });
   };
 
   const setTarget = (targetId: string): void => {
@@ -90,7 +103,10 @@ export function InteractionPanel() {
 
   return (
     <div
-      className="flex max-h-[45%] shrink-0 flex-col overflow-y-auto border-t border-zinc-200 bg-white"
+      className={cn(
+        'flex flex-col overflow-y-auto bg-white',
+        embedded ? 'min-h-0 flex-1 border-t-0' : 'max-h-[45%] shrink-0 border-t border-zinc-200',
+      )}
       data-testid="interaction-panel"
     >
       <header className="sticky top-0 z-10 flex shrink-0 items-center justify-between bg-white px-4 py-2.5">
@@ -193,6 +209,23 @@ export function InteractionPanel() {
               </select>
             </label>
           ) : null}
+
+          <label className="block space-y-1">
+            <span className="text-xs text-zinc-500">页面转场</span>
+            <select
+              className={selectCls}
+              aria-label="页面转场"
+              data-testid="interaction-transition"
+              value={interaction.transition ?? 'none'}
+              onChange={(e) => save({ ...interaction, transition: e.target.value as TransitionKind })}
+            >
+              {TRANSITION_ORDER.map((t) => (
+                <option key={t} value={t}>
+                  {TRANSITION_LABELS[t]}
+                </option>
+              ))}
+            </select>
+          </label>
 
           <p className="rounded-md bg-zinc-50 px-2.5 py-2 text-[11px] leading-5 text-zinc-500" data-testid="interaction-summary">
             {summarize(interaction, project.pages)}

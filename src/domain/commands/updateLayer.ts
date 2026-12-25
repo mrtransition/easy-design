@@ -1,18 +1,29 @@
-import type { Layer, LayerStyle } from '../types';
+import type { Layer, LayerStateName, LayerStyle } from '../types';
 import type { Command } from './registry';
 
 export type LayerPatch = Partial<
-  Pick<Layer, 'name' | 'x' | 'y' | 'width' | 'height' | 'rotation' | 'visible' | 'locked' | 'assetId'>
+  Pick<Layer, 'name' | 'x' | 'y' | 'width' | 'height' | 'rotation' | 'visible' | 'locked' | 'assetId' | 'parentId'>
 > & {
   style?: Partial<LayerStyle>;
   props?: Record<string, unknown>;
+  /** 状态预设：按 key 合并，传 null 表示删除该状态 */
+  states?: Partial<Record<LayerStateName, Partial<LayerStyle> | boolean | null>>;
 };
 
 function applyToLayer(target: Layer, patch: LayerPatch): void {
-  const { style, props, ...rest } = patch;
+  const { style, props, states, ...rest } = patch;
   Object.assign(target, rest);
   if (style) Object.assign(target.style, style);
   if (props) Object.assign(target.props, props);
+  if (states) {
+    const current = (target.states ?? {}) as Record<string, unknown>;
+    for (const [key, value] of Object.entries(states)) {
+      if (value === null) delete current[key];
+      else if (key === 'loading') current.loading = Boolean(value);
+      else current[key] = { ...((current[key] as Record<string, unknown>) ?? {}), ...(value as Record<string, unknown>) };
+    }
+    target.states = current;
+  }
 }
 
 function findLayer(draft: { pages: { layers: Layer[] }[] }, layerId: string): Layer | undefined {
@@ -66,6 +77,14 @@ export function createMoveLayersCommand(layerIds: string[], dx: number, dy: numb
     coalesceKey: opts.coalesceKey,
     apply(draft) {
       const ids = new Set(layerIds);
+      for (const page of draft.pages) {
+        for (const layer of page.layers) {
+          if (layer.type === 'group' && ids.has(layer.id)) {
+            const children = Array.isArray(layer.props.childrenIds) ? (layer.props.childrenIds as string[]) : [];
+            for (const id of children) ids.add(id);
+          }
+        }
+      }
       for (const page of draft.pages) {
         for (const layer of page.layers) {
           if (ids.has(layer.id)) {

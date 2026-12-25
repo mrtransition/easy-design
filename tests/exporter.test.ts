@@ -80,7 +80,7 @@ describe('T10 导出 .lproto 工程文件', () => {
     const entries = unzipSync(buildLprotoBytes(file));
     expect(Object.keys(entries).sort()).toEqual(['assets/a_img1', 'manifest.json', 'project.json']);
     const manifest = JSON.parse(strFromU8(entries['manifest.json'])) as Record<string, unknown>;
-    expect(manifest.schemaVersion).toBe('1.1');
+    expect(manifest.schemaVersion).toBe('1.2');
     expect(manifest.name).toBe('含图工程');
     expect(typeof manifest.exportedAt).toBe('string');
     expect(typeof manifest.appVersion).toBe('string');
@@ -249,7 +249,7 @@ describe('T10 导出离线 HTML 演示包', () => {
   });
 });
 
-describe('v1.1 导出 HTML 静态草图（截图 / 交给 AI 做高保真的草图 HTML）', () => {
+describe('v1.2 导出 HTML 静态草图（截图 / 交给 AI 做高保真的草图 HTML）', () => {
   it('单文件零脚本：全部页面 + 设备外壳 + 图层文本 + 交互说明 + 内联图片', () => {
     const file = fileWithImage();
     const { html, fileName } = buildHtmlSketch(file, new Date(2026, 11, 23));

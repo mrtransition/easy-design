@@ -15,6 +15,7 @@ import { createUpdateTokensCommand } from '../src/domain/commands/registry';
 import { createLayer, createProjectFile } from '../src/domain/factory';
 import { buildPageTemplate, PAGE_TEMPLATES } from '../src/domain/pageTemplates';
 import { validateProjectFile } from '../src/domain/schema';
+import { themeOf, tokensFromTheme } from '../src/domain/theme';
 import { tokensOf } from '../src/domain/tokens';
 import { PreviewApp } from '../src/runtime/PreviewApp';
 import { IconPicker } from '../src/ui/IconPicker';
@@ -33,11 +34,13 @@ import {
 import { useEditorStore } from '../src/store/editorStore';
 
 describe('整改升级：组件补齐与状态变体', () => {
-  it('组件库包含 42 类组件，并新增 modal / bottomTab / sidebar', () => {
+  it('组件库包含 44 类组件，并新增 modal / bottomTab / sidebar', () => {
     expect(LAYER_TYPES).toContain('modal');
     expect(LAYER_TYPES).toContain('bottomTab');
     expect(LAYER_TYPES).toContain('sidebar');
-    expect(LAYER_TYPES.length).toBe(42);
+    expect(LAYER_TYPES).toContain('morphLoading');
+    expect(LAYER_TYPES).toContain('waveProgress');
+    expect(LAYER_TYPES.length).toBe(44);
     for (const type of LAYER_TYPES) {
       expect(COMPONENT_CATALOG[type].label.length).toBeGreaterThan(0);
     }
@@ -154,7 +157,8 @@ describe('整改升级：设计 Token', () => {
     useEditorStore.getState().dispatch(createUpdateTokensCommand({ colors: { primary: '#FF0000' } }));
     const project = useEditorStore.getState().projectFile!.project;
     expect(tokensOf(project).colors.primary).toBe('#FF0000');
-    expect(tokensOf(project).colors.surface).toBe('#FFFFFF');
+    // 表面色由 M3 主题派生（schema 1.2 起），不再固定为旧默认白
+    expect(tokensOf(project).colors.surface).toBe(tokensFromTheme(themeOf(project)).colors.surface);
 
     const button = createLayer('button');
     const r1 = render(<LayerView layer={button} styleMode="hifi" tokens={tokensOf(project)} />);
@@ -163,7 +167,9 @@ describe('整改升级：设计 Token', () => {
     r1.unmount();
 
     useEditorStore.getState().undo();
-    expect(tokensOf(useEditorStore.getState().projectFile!.project).colors.primary).toBe('#1677FF');
+    expect(tokensOf(useEditorStore.getState().projectFile!.project).colors.primary).toBe(
+      tokensFromTheme(themeOf(useEditorStore.getState().projectFile!.project)).colors.primary,
+    );
   });
 
   it('Token 字段可随工程文件通过 schema 校验，新图层类型也可通过校验', () => {

@@ -20,6 +20,8 @@ export interface LayerViewProps {
   moveDelta?: { dx: number; dy: number } | null;
   /** 缩放中的几何预览（不写入数据） */
   rectOverride?: RectPreview | null;
+  /** 磁吸合并：同类型相邻图层的圆角置 0（只影响渲染） */
+  zeroRadius?: boolean;
   onClick?: (e: MouseEvent<HTMLDivElement>) => void;
 }
 
@@ -27,7 +29,7 @@ export interface LayerViewProps {
  * 画布上的一个图层：绝对定位 + translate(x, y)，宽高由 layer 决定。
  * 编辑画布与预览运行时共用同一套渲染器，保证「编辑看到的 = 预览效果」。
  */
-export const LayerView = memo(function LayerView({ layer, styleMode, assets, tokens, moveDelta, rectOverride, onClick }: LayerViewProps) {
+export const LayerView = memo(function LayerView({ layer, styleMode, assets, tokens, moveDelta, rectOverride, zeroRadius, onClick }: LayerViewProps) {
   const x = rectOverride ? rectOverride.x : layer.x + (moveDelta?.dx ?? 0);
   const y = rectOverride ? rectOverride.y : layer.y + (moveDelta?.dy ?? 0);
   const width = rectOverride ? rectOverride.width : layer.width;
@@ -45,7 +47,8 @@ export const LayerView = memo(function LayerView({ layer, styleMode, assets, tok
     boxSizing: 'border-box',
   };
 
-  const content: Layer = width === layer.width && height === layer.height ? layer : { ...layer, width, height };
+  const sized: Layer = width === layer.width && height === layer.height ? layer : { ...layer, width, height };
+  const content: Layer = zeroRadius && layer.type !== 'group' ? { ...sized, style: { ...sized.style, radius: 0 } } : sized;
 
   return (
     <div data-layer-id={layer.id} data-layer-type={layer.type} data-layer-name={layer.name} onClick={onClick} style={style}>

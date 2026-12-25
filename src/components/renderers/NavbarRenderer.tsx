@@ -18,6 +18,7 @@ export function NavbarRenderer({ layer, styleMode }: RendererProps) {
     justifyContent: 'center',
     background: s.fill ?? '#FFFFFF',
     borderBottom: bottomStroke,
+    boxShadow: s.lofi || layer.props.shadow === false ? 'none' : '0 1px 2px rgba(16, 24, 40, 0.05)',
     fontFamily: s.fontFamily,
     color: s.color,
     boxSizing: 'border-box',

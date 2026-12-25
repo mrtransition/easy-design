@@ -24,11 +24,13 @@ export function ButtonRenderer({ layer, styleMode, tokens }: RendererProps) {
     fontFamily: s.fontFamily,
     fontSize: s.fontSize,
     fontWeight: s.fontWeight,
-    padding: '0 10px',
+    letterSpacing: 0.15,
+    padding: `0 ${Math.max(12, Math.min(24, Math.round(layer.height * 0.42)))}px`,
     boxSizing: 'border-box',
     overflow: 'hidden',
     whiteSpace: 'nowrap',
     cursor: disabled ? 'not-allowed' : loading ? 'progress' : undefined,
+    transition: 'background-color 160ms cubic-bezier(.2,0,0,1), color 160ms cubic-bezier(.2,0,0,1)',
   };
   return (
     <div style={style}>
