@@ -34,7 +34,7 @@ export const PAD_BEZEL = 16;
 export const PC_CHROME_HEIGHT = 64;
 
 /** 设备外壳尺寸：手机 / 平板为 画板 + 边框；PC 为浏览器窗口（顶部 64px 标签 + 地址栏） */
-export function frameMetrics(device: DeviceKind, frameW: number, frameH: number): { outerW: number; outerH: number } {
+function frameMetrics(device: DeviceKind, frameW: number, frameH: number): { outerW: number; outerH: number } {
   if (device === 'phone') return { outerW: frameW + PHONE_BEZEL * 2, outerH: frameH + PHONE_BEZEL * 2 };
   if (device === 'pad') return { outerW: frameW + PAD_BEZEL * 2, outerH: frameH + PAD_BEZEL * 2 };
   return { outerW: frameW, outerH: frameH + PC_CHROME_HEIGHT };
@@ -77,6 +77,8 @@ export interface PreviewAppProps {
    * 指定 phone / pad / pc = 以该设备尺寸与外壳预览全部页面（纯展示，不改数据）。
    */
   previewDevice?: DeviceKind | null;
+  /** 初始页面 id（编辑器预览传当前页；弹窗页或无效 id 回退到第一个普通页面） */
+  initialPageId?: string;
 }
 
 /**
@@ -84,7 +86,7 @@ export interface PreviewAppProps {
  * + M3 转场动画 + 滑动交互 + 组件状态反馈。
  * 编辑器预览与离线演示包共用同一组件。
  */
-export function PreviewApp({ file, previewDevice = null }: PreviewAppProps) {
+export function PreviewApp({ file, previewDevice = null, initialPageId }: PreviewAppProps) {
   ensureFrameStyle();
   const adapted = useMemo(
     () => (previewDevice ? adaptProjectForDevice(file, previewDevice) : file),
@@ -95,7 +97,7 @@ export function PreviewApp({ file, previewDevice = null }: PreviewAppProps) {
   const theme = themeOf(project);
   const tokens = tokensOf(project);
   const motionMs = motionDuration(theme);
-  const [state, setState] = useState<RuntimeState>(() => createInitialState(project));
+  const [state, setState] = useState<RuntimeState>(() => createInitialState(project, initialPageId));
   /** 预设组件内部状态（Tab 选中、折叠展开、开关勾选、弹窗开关等），仅存在于预览运行时 */
   const [overrides, setOverrides] = useState<Record<string, Record<string, unknown>>>({});
   const [hovered, setHovered] = useState<string | null>(null);
@@ -336,7 +338,7 @@ export function PreviewApp({ file, previewDevice = null }: PreviewAppProps) {
               <div className="lp-pc__tabs">
                 <span className="lp-pc__tab">
                   <i className="lp-pc__tab-icon" />
-                  <span className="lp-pc__tab-name">{project.name}</span>
+                  <span className="lp-pc__tab-name">{currentPage.name}</span>
                 </span>
                 <span className="lp-pc__tab-add">+</span>
               </div>

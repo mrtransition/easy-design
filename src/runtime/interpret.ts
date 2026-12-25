@@ -13,9 +13,13 @@ export interface RuntimeState {
   forwardTransitions?: TransitionKind[];
 }
 
-export function createInitialState(model: Project): RuntimeState {
+export function createInitialState(model: Project, initialPageId?: string): RuntimeState {
+  // 编辑器预览优先从当前编辑的普通页面开始；弹窗页或无效 id 回退到第一个普通页面
+  const preferred = initialPageId
+    ? model.pages.find((p) => p.id === initialPageId && p.kind === 'page')
+    : undefined;
   return {
-    currentPageId: firstPageId(model) ?? '',
+    currentPageId: preferred?.id ?? firstPageId(model) ?? '',
     pageStack: [],
     popupStack: [],
     transition: 'none',

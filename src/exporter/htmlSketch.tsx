@@ -98,7 +98,7 @@ function pageFrame(page: Page, device: DeviceKind, inner: string, project: Proje
   if (device === 'pc') {
     return (
       `<div class="frame frame--pc" style="width:${w}px">` +
-      `<div class="frame__tabs"><span class="frame__tab"><i></i>${escapeHtml(project.name)}</span><span class="frame__tab-add">+</span></div>` +
+      `<div class="frame__tabs"><span class="frame__tab"><i></i>${escapeHtml(page.name)}</span><span class="frame__tab-add">+</span></div>` +
       `<div class="frame__bar"><span class="frame__dots"><i></i><i></i><i></i></span><span class="frame__nav">‹</span><span class="frame__nav">›</span>` +
       `<span class="frame__url">${escapeHtml(project.name)} · 原型草图预览</span></div>${body}</div>`
     );

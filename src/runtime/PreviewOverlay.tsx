@@ -16,6 +16,8 @@ const DEVICE_ICONS: Record<DeviceKind, typeof Smartphone> = {
 export interface PreviewOverlayProps {
   file: ProjectFile;
   onExit: () => void;
+  /** 编辑器当前页：预览从这里开始，而不是固定从项目第一页开始 */
+  initialPageId?: string;
 }
 
 /**
@@ -23,7 +25,7 @@ export interface PreviewOverlayProps {
  * 顶部工具条可在不修改数据的前提下切换预览设备（跟随页面 / 手机 / 平板 / PC），
  * 便于同一份草图快速检查多端效果。
  */
-export function PreviewOverlay({ file, onExit }: PreviewOverlayProps) {
+export function PreviewOverlay({ file, onExit, initialPageId }: PreviewOverlayProps) {
   const [snapshot] = useState<ProjectFile>(file);
   const [device, setDevice] = useState<PreviewDeviceChoice>('auto');
 
@@ -41,7 +43,7 @@ export function PreviewOverlay({ file, onExit }: PreviewOverlayProps) {
 
   return (
     <div className="fixed inset-0 z-50" data-testid="preview-overlay">
-      <PreviewApp file={snapshot} previewDevice={device === 'auto' ? null : device} />
+      <PreviewApp file={snapshot} previewDevice={device === 'auto' ? null : device} initialPageId={initialPageId} />
 
       <div className="absolute right-4 top-4 z-10 flex flex-wrap items-center justify-end gap-2">
         <span className="hidden rounded-full bg-black/70 px-3 py-1.5 text-xs text-white lg:inline">

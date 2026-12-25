@@ -826,7 +826,11 @@ export function EditorLayout() {
       </DragOverlay>
 
       {previewing ? (
-        <PreviewOverlay file={projectFile} onExit={() => useEditorStore.getState().setPreviewing(false)} />
+        <PreviewOverlay
+          file={projectFile}
+          initialPageId={currentPage.id}
+          onExit={() => useEditorStore.getState().setPreviewing(false)}
+        />
       ) : null}
 
       <SnapshotDialog open={snapshotOpen} onClose={() => setSnapshotOpen(false)} projectId={project.id} />

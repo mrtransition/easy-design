@@ -18,6 +18,7 @@ import { tidyChangeCount, tidyLayers } from '../src/domain/tidy';
 import { tokensOf } from '../src/domain/tokens';
 import type { Layer, Page, ProjectFile } from '../src/domain/types';
 import { buildAiPrompt } from '../src/exporter/prompt';
+import { PreviewApp } from '../src/runtime/PreviewApp';
 import { createInitialState, nextState, swipeTarget, reverseTransition } from '../src/runtime/interpret';
 import { useEditorStore } from '../src/store/editorStore';
 
@@ -246,6 +247,20 @@ describe('schema 1.2 · 交互 / 状态 / 提示词', () => {
     const button = candidates.find((el) => el.style.backgroundColor === 'rgb(255, 0, 0)');
     expect(button).toBeTruthy();
     expect(container.querySelector('[data-state="loading"]')).not.toBeNull();
+  });
+
+  it('预览从编辑器当前页开始：initialPageId 生效，弹窗页回退第一页', () => {
+    const file = withPage([{ type: 'button', x: 10, y: 10, w: 80, h: 40 }]);
+    const second = createPage('page', 'mobile', { name: '第二页' });
+    const popup = createPage('popup', 'mobile', { name: '弹窗页' });
+    file.project.pages.push(second, popup);
+
+    expect(createInitialState(file.project, second.id).currentPageId).toBe(second.id);
+    expect(createInitialState(file.project, popup.id).currentPageId).toBe(file.project.pages[0].id);
+    expect(createInitialState(file.project, 'missing').currentPageId).toBe(file.project.pages[0].id);
+
+    const { container } = render(<PreviewApp file={file} initialPageId={second.id} />);
+    expect(container.querySelector('[data-testid="lp-page"]')?.getAttribute('data-page-id')).toBe(second.id);
   });
 
   it('AI 提示词：五段式结构、中英双语、单页 / 全项目范围', () => {
