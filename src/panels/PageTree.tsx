@@ -15,6 +15,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
 import {
   createAddFolderCommand,
   createAddPageCommand,
@@ -339,6 +340,27 @@ function FolderRow({ node, folder, expanded, pageCount, onToggle, onRename, onDe
 
 // ---------------------------------------------------------------------------
 
+/** 根级放置区域：必须作为 DndContext 的子组件渲染（useDroppable 依赖 enclosing context）。
+ * 拖到列表空白处 = 移出到根级；拖到具体行 = 行内逻辑（见 onDragEnd）。 */
+function TreeRootDrop({ children }: { children: ReactNode }) {
+  const { setNodeRef, isOver } = useDroppable({
+    id: 'page-tree-root',
+    data: { root: true },
+  });
+  return (
+    <ul
+      ref={setNodeRef}
+      data-testid="page-tree-list"
+      className={cn(
+        'min-h-0 flex-1 space-y-1 overflow-y-auto px-2 py-2',
+        isOver && 'rounded-md ring-1 ring-blue-300',
+      )}
+    >
+      {children}
+    </ul>
+  );
+}
+
 /** 页面树：文件夹（文件概念）+ 子页面层级；支持切换、双击重命名、拖拽收纳与排序、删除。 */
 export function PageTree() {
   const project = useEditorStore((s) => s.projectFile?.project ?? null);
@@ -387,11 +409,7 @@ export function PageTree() {
     return out;
   }, [tree, collapsedFolders]);
 
-  // 根区域可放置：拖到空白处 = 移出到根级
-  const { setNodeRef: setRootRef, isOver: isRootOver } = useDroppable({
-    id: 'page-tree-root',
-    data: { root: true },
-  });
+  // 根级放置区域已拆为 TreeRootDrop 子组件（在 DndContext 内渲染才能注册为本上下文的 droppable）
 
   if (!project) return null;
 
@@ -673,14 +691,7 @@ export function PageTree() {
       </header>
 
       <DndContext sensors={sensors} collisionDetection={innermostCollision} onDragEnd={onDragEnd}>
-        <ul
-          ref={setRootRef}
-          data-testid="page-tree-list"
-          className={cn(
-            'min-h-0 flex-1 space-y-1 overflow-y-auto px-2 py-2',
-            isRootOver && 'rounded-md ring-1 ring-blue-300',
-          )}
-        >
+        <TreeRootDrop>
           {rows.length === 0 ? (
             <li className="px-2 py-6 text-center text-[11px] text-zinc-400">还没有页面，点击上方「页面」新增</li>
           ) : null}
@@ -709,7 +720,7 @@ export function PageTree() {
               />
             ),
           )}
-        </ul>
+        </TreeRootDrop>
       </DndContext>
       {managerOpen ? (
         <TemplateManagerDialog
