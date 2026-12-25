@@ -30,6 +30,7 @@ import {
 import type { AlignMode, LayerPatch } from '../domain/commands/registry';
 import { createAsset } from '../domain/factory';
 import { expandGroupSelection } from '../domain/queries';
+import { pageLabelWithFolder } from '../domain/folderTree';
 import { DEVICE_LABELS, DEVICE_ORDER, deviceOfPage, nextArtboardForDevice } from '../domain/responsive';
 import type { DeviceKind, Layer, LayerStyle, Page, SwipeDirection } from '../domain/types';
 import { useEditorStore } from '../store/editorStore';
@@ -219,7 +220,7 @@ function SwipeSection({ page }: { page: Page }) {
             <option value="">无</option>
             {normalPages.map((p) => (
               <option key={p.id} value={p.id}>
-                {p.name}
+                {pageLabelWithFolder(project, p.id, p.name)}
               </option>
             ))}
           </select>

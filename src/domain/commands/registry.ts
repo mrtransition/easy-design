@@ -35,3 +35,11 @@ export type { AlignMode } from './align';
 export { createTidyPageCommand } from './tidy';
 export type { TidyCommand } from './tidy';
 export { createAddUserTemplatePageCommand, instantiateUserTemplate } from '../userTemplates';
+export {
+  createAddFolderCommand,
+  createRenameFolderCommand,
+  createDeleteFolderCommand,
+  createMovePageIntoFolderCommand,
+  createMovePageNearCommand,
+  createMoveFolderCommand,
+} from './folderOps';

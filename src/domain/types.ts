@@ -5,7 +5,7 @@ export type StyleMode = 'lofi' | 'hifi';
 export type DeviceKind = 'phone' | 'pad' | 'pc';
 
 export interface ProjectFile {
-  schemaVersion: '1.2';
+  schemaVersion: '1.3';
   project: Project;
   assets: Record<AssetId, Asset>; // 图片等二进制资源，离线包内联
 }
@@ -105,8 +105,18 @@ export interface Project {
   theme?: ProjectTheme;
   createdAt: string; // ISO
   updatedAt: string; // ISO
-  pages: Page[]; // 顺序即页面树顺序
+  pages: Page[]; // 顺序即页面树中同级显示顺序（schema 1.3：配合 folders 组成层级树）
+  /** 页面文件夹（schema 1.3）：纯组织容器，不渲染、不可交互 */
+  folders?: PageFolder[];
   interactions: Interaction[]; // 全局存放，按 sourceLayerId 索引
+}
+
+/** 页面文件夹（schema 1.3）：parentId 指向另一文件夹构成多级目录；页面通过 Page.parentId 归入文件夹 */
+export interface PageFolder {
+  id: string;
+  name: string;
+  /** 父文件夹 id；undefined = 根级 */
+  parentId?: string;
 }
 
 /** 本地自定义组件（由画布选区另存而来，离线存储在 localStorage） */
@@ -133,6 +143,8 @@ export interface Page {
   id: string;
   name: string;
   kind: 'page' | 'popup';
+  /** 所属文件夹 id（schema 1.3）；undefined / 指向不存在 id 时视为根级 */
+  parentId?: string;
   /** 页面所属设备（1.0 工程迁移时按项目画板类型补齐） */
   device?: DeviceKind;
   artboard: { width: number; height: number };

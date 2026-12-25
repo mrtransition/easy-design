@@ -1,6 +1,7 @@
 import { Link2, Trash2 } from 'lucide-react';
 import { createRemoveInteractionCommand, createUpsertInteractionCommand } from '../domain/commands/registry';
 import { createInteraction } from '../domain/factory';
+import { pageLabelWithFolder } from '../domain/folderTree';
 import { findLayerInteraction, firstPageId } from '../domain/queries';
 import type { Action, Interaction, TransitionKind } from '../domain/types';
 import { useEditorStore } from '../store/editorStore';
@@ -164,7 +165,7 @@ export function InteractionPanel({ embedded = false }: { embedded?: boolean } = 
               >
                 {normalPages.map((p) => (
                   <option key={p.id} value={p.id}>
-                    {p.name}
+                    {pageLabelWithFolder(project, p.id, p.name)}
                   </option>
                 ))}
               </select>
@@ -183,7 +184,7 @@ export function InteractionPanel({ embedded = false }: { embedded?: boolean } = 
               >
                 {popups.map((p) => (
                   <option key={p.id} value={p.id}>
-                    {p.name}
+                    {pageLabelWithFolder(project, p.id, p.name)}
                   </option>
                 ))}
               </select>
@@ -203,7 +204,7 @@ export function InteractionPanel({ embedded = false }: { embedded?: boolean } = 
                 <option value="">关闭栈顶弹窗（最近打开的）</option>
                 {popups.map((p) => (
                   <option key={p.id} value={p.id}>
-                    {p.name}
+                    {pageLabelWithFolder(project, p.id, p.name)}
                   </option>
                 ))}
               </select>

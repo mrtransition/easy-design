@@ -80,7 +80,7 @@ describe('T10 导出 .lproto 工程文件', () => {
     const entries = unzipSync(buildLprotoBytes(file));
     expect(Object.keys(entries).sort()).toEqual(['assets/a_img1', 'manifest.json', 'project.json']);
     const manifest = JSON.parse(strFromU8(entries['manifest.json'])) as Record<string, unknown>;
-    expect(manifest.schemaVersion).toBe('1.2');
+    expect(manifest.schemaVersion).toBe('1.3');
     expect(manifest.name).toBe('含图工程');
     expect(typeof manifest.exportedAt).toBe('string');
     expect(typeof manifest.appVersion).toBe('string');

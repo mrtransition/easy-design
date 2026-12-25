@@ -96,7 +96,7 @@ describe('schema 1.2 · 迁移与校验', () => {
     const result = validateProjectFile(raw);
     expect(result.ok).toBe(true);
     if (!result.ok) return;
-    expect(result.file.schemaVersion).toBe('1.2');
+    expect(result.file.schemaVersion).toBe('1.3');
     expect(result.file.project.theme?.seed).toBe('#FF0000');
     expect(result.file.project.tokens?.colors).toBeUndefined();
     expect(result.file.project.tokens?.radius?.md).toBe(10);
@@ -364,7 +364,7 @@ describe('schema 1.2 · 交互 / 状态 / 提示词', () => {
     const raw = clone(createProjectFile('json', 'mobile')) as unknown as { schemaVersion: string };
     raw.schemaVersion = '1.1';
     const migrated = migrate(raw);
-    expect(migrated.schemaVersion).toBe('1.2');
+    expect(migrated.schemaVersion).toBe('1.3');
     expect(migrated.project.theme).toBeDefined();
   });
 });

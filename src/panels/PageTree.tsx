@@ -1,36 +1,78 @@
-import { DndContext, PointerSensor, useDraggable, useDroppable, useSensor, useSensors } from '@dnd-kit/core';
-import type { DragEndEvent } from '@dnd-kit/core';
-import { Bookmark, ChevronDown, FileText, FolderCog, GripVertical, LayoutTemplate, Plus, SquareStack, Trash2 } from 'lucide-react';
+import { DndContext, PointerSensor, pointerWithin, useDraggable, useDroppable, useSensor, useSensors } from '@dnd-kit/core';
+import type { CollisionDetection, DragEndEvent } from '@dnd-kit/core';
+import {
+  Bookmark,
+  ChevronDown,
+  FileText,
+  Folder,
+  FolderCog,
+  FolderOpen,
+  FolderPlus,
+  GripVertical,
+  LayoutTemplate,
+  Plus,
+  SquareStack,
+  Trash2,
+} from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  createAddFolderCommand,
   createAddPageCommand,
   createAddUserTemplatePageCommand,
+  createDeleteFolderCommand,
   createDeletePageCommand,
+  createMoveFolderCommand,
+  createMovePageIntoFolderCommand,
+  createMovePageNearCommand,
+  createRenameFolderCommand,
   createRenamePageCommand,
-  createReorderPagesCommand,
 } from '../domain/commands/registry';
-import { createPage } from '../domain/factory';
+import { createFolder, createPage } from '../domain/factory';
+import { buildPageTree, descendantFolderIds } from '../domain/folderTree';
+import type { PageTreeNode } from '../domain/folderTree';
 import { buildPageTemplate, PAGE_TEMPLATES } from '../domain/pageTemplates';
 import type { PageTemplateKind } from '../domain/pageTemplates';
 import { instantiateUserTemplate } from '../domain/userTemplates';
 import { normalPages } from '../domain/queries';
 import { listUserTemplates } from '../storage/templateLibrary';
 import type { UserTemplateDef } from '../storage/templateLibrary';
-import type { Page } from '../domain/types';
+import type { Page, PageFolder, Project } from '../domain/types';
 import { useEditorStore } from '../store/editorStore';
 import { cn } from '../ui/cn';
 import { toastSuccess, toastWarning } from '../ui/Toast';
 import { TemplateManagerDialog } from './TemplateManagerDialog';
 
+/** 碰撞检测：多个可放置目标重叠时取面积最小（最内层）的，页面行优先于根区域。 */
+const innermostCollision: CollisionDetection = (args) => {
+  const hits = pointerWithin(args);
+  if (hits.length <= 1) return hits;
+  const areas = new Map<string, number>();
+  for (const container of args.droppableContainers) {
+    const rect = container.rect.current;
+    areas.set(String(container.id), rect ? rect.width * rect.height : Number.POSITIVE_INFINITY);
+  }
+  return hits
+    .slice()
+    .sort((a, b) => (areas.get(String(a.id)) ?? Infinity) - (areas.get(String(b.id)) ?? Infinity));
+};
+
+function countPagesOf(node: PageTreeNode): number {
+  if (node.type === 'page') return 1;
+  return node.children.reduce((a, c) => a + countPagesOf(c), 0);
+}
+
+// ---------------------------------------------------------------------------
+
 interface PageRowProps {
   page: Page;
+  depth: number;
   isActive: boolean;
   onSwitch: (pageId: string) => void;
   onRename: (pageId: string, name: string) => void;
   onDelete: (page: Page) => void;
 }
 
-function PageRow({ page, isActive, onSwitch, onRename, onDelete }: PageRowProps) {
+function PageRow({ page, depth, isActive, onSwitch, onRename, onDelete }: PageRowProps) {
   const { setNodeRef: setDragRef, attributes, listeners, isDragging } = useDraggable({
     id: `page-drag:${page.id}`,
     data: { pageId: page.id },
@@ -69,6 +111,7 @@ function PageRow({ page, isActive, onSwitch, onRename, onDelete }: PageRowProps)
       ref={setDropRef}
       data-testid={`page-row-${page.id}`}
       data-active={isActive ? 'true' : 'false'}
+      style={{ paddingLeft: 8 + depth * 14 }}
       className={cn(
         'group relative flex min-h-[32px] items-center gap-1.5 rounded-md px-2 py-2 text-[13px]',
         isActive ? 'bg-blue-50 font-medium text-blue-700' : 'text-zinc-700 hover:bg-zinc-100',
@@ -80,7 +123,7 @@ function PageRow({ page, isActive, onSwitch, onRename, onDelete }: PageRowProps)
         ref={setDragRef}
         type="button"
         aria-label={`拖拽排序 ${page.name}`}
-        title="拖拽排序"
+        title="拖拽排序（拖到文件夹行 = 移入）"
         className="shrink-0 cursor-grab touch-none rounded p-0.5 text-zinc-300 transition-colors hover:text-zinc-500 active:cursor-grabbing"
         {...attributes}
         {...listeners}
@@ -144,10 +187,163 @@ function PageRow({ page, isActive, onSwitch, onRename, onDelete }: PageRowProps)
   );
 }
 
-/** 页面树：全部页面 + 弹窗；支持切换、双击重命名、拖拽排序、删除（级联清理交互）。 */
+// ---------------------------------------------------------------------------
+
+interface FolderRowProps {
+  node: PageTreeNode;
+  folder: PageFolder;
+  expanded: boolean;
+  pageCount: number;
+  onToggle: (folderId: string) => void;
+  onRename: (folderId: string, name: string) => void;
+  onDelete: (folder: PageFolder) => void;
+  onAddPage: (folderId: string) => void;
+}
+
+function FolderRow({ node, folder, expanded, pageCount, onToggle, onRename, onDelete, onAddPage }: FolderRowProps) {
+  const { setNodeRef: setDragRef, attributes, listeners, isDragging } = useDraggable({
+    id: `folder-drag:${folder.id}`,
+    data: { folderId: folder.id },
+  });
+  const { setNodeRef: setDropRef, isOver } = useDroppable({
+    id: `folder-drop:${folder.id}`,
+    data: { folderId: folder.id },
+  });
+
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(folder.name);
+  const cancelRef = useRef(false);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (!editing) return;
+    setDraft(folder.name);
+    cancelRef.current = false;
+    const el = inputRef.current;
+    if (el) {
+      el.focus();
+      el.select();
+    }
+  }, [editing, folder.name]);
+
+  const commit = (): void => {
+    if (!cancelRef.current) {
+      const name = draft.trim();
+      if (name && name !== folder.name) onRename(folder.id, name);
+    }
+    setEditing(false);
+  };
+
+  return (
+    <li
+      ref={setDropRef}
+      data-testid={`folder-row-${folder.id}`}
+      data-expanded={expanded ? 'true' : 'false'}
+      style={{ paddingLeft: 8 + node.depth * 14 }}
+      className={cn(
+        'group relative flex min-h-[32px] items-center gap-1.5 rounded-md px-2 py-2 text-[13px] font-medium text-zinc-700',
+        expanded ? 'bg-zinc-50' : 'hover:bg-zinc-100',
+        isDragging && 'opacity-40',
+        isOver && 'bg-blue-50 ring-1 ring-blue-400',
+      )}
+      title="拖入页面 / 文件夹可收纳；双击重命名"
+    >
+      <button
+        ref={setDragRef}
+        type="button"
+        aria-label={`拖拽移动文件夹 ${folder.name}`}
+        title="拖拽移动文件夹（可拖入其他文件夹）"
+        className="shrink-0 cursor-grab touch-none rounded p-0.5 text-zinc-300 transition-colors hover:text-zinc-500 active:cursor-grabbing"
+        {...attributes}
+        {...listeners}
+      >
+        <GripVertical size={14} />
+      </button>
+
+      <button
+        type="button"
+        aria-label={`${expanded ? '收起' : '展开'}文件夹 ${folder.name}`}
+        aria-expanded={expanded}
+        onClick={() => onToggle(folder.id)}
+        className="shrink-0 rounded p-0.5 text-zinc-400 transition-colors hover:bg-zinc-200 hover:text-zinc-600"
+      >
+        <ChevronDown size={14} className={cn('transition-transform', !expanded && '-rotate-90')} />
+      </button>
+
+      {expanded ? (
+        <FolderOpen size={14} className="shrink-0 text-amber-500" />
+      ) : (
+        <Folder size={14} className="shrink-0 text-amber-500" />
+      )}
+
+      {editing ? (
+        <input
+          ref={inputRef}
+          aria-label="文件夹名称"
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          onBlur={commit}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              commit();
+            } else if (e.key === 'Escape') {
+              e.preventDefault();
+              cancelRef.current = true;
+              setEditing(false);
+            }
+          }}
+          className="h-6 min-w-0 flex-1 rounded border border-blue-300 bg-white px-1.5 text-sm text-zinc-800 outline-none"
+        />
+      ) : (
+        <button
+          type="button"
+          title={`${folder.name}（双击重命名）`}
+          onClick={() => onToggle(folder.id)}
+          onDoubleClick={() => setEditing(true)}
+          className="min-w-0 flex-1 truncate text-left"
+        >
+          {folder.name}
+        </button>
+      )}
+
+      <span className="shrink-0 rounded bg-zinc-200/70 px-1 text-[10px] leading-4 text-zinc-500" title={`${pageCount} 个页面`}>
+        {pageCount}
+      </span>
+
+      {!editing ? (
+        <span className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
+          <button
+            type="button"
+            aria-label={`在文件夹 ${folder.name} 中新增页面`}
+            title="在此文件夹中新增页面（子页面）"
+            onClick={() => onAddPage(folder.id)}
+            className="rounded p-0.5 text-zinc-400 transition-colors hover:bg-zinc-200 hover:text-blue-600"
+          >
+            <Plus size={13} />
+          </button>
+          <button
+            type="button"
+            aria-label={`删除文件夹 ${folder.name}`}
+            title="删除文件夹（内容上移一级）"
+            onClick={() => onDelete(folder)}
+            className="rounded p-0.5 text-zinc-400 transition-colors hover:bg-zinc-200 hover:text-red-500"
+          >
+            <Trash2 size={13} />
+          </button>
+        </span>
+      ) : null}
+    </li>
+  );
+}
+
+// ---------------------------------------------------------------------------
+
+/** 页面树：文件夹（文件概念）+ 子页面层级；支持切换、双击重命名、拖拽收纳与排序、删除。 */
 export function PageTree() {
   const project = useEditorStore((s) => s.projectFile?.project ?? null);
   const currentPageId = useEditorStore((s) => s.currentPageId);
+  const collapsedFolders = useEditorStore((s) => s.collapsedFolders);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }));
   const [tplOpen, setTplOpen] = useState(false);
   const [managerOpen, setManagerOpen] = useState(false);
@@ -170,6 +366,32 @@ export function PageTree() {
     window.addEventListener('pointerdown', onDown);
     return () => window.removeEventListener('pointerdown', onDown);
   }, [tplOpen]);
+
+  const tree = useMemo(() => (project ? buildPageTree(project) : []), [project]);
+
+  /** 树 → 扁平行序列（文件夹收起时跳过其子级） */
+  const rows = useMemo(() => {
+    const out: Array<{ node: PageTreeNode; expanded: boolean; pageCount: number }> = [];
+    const walk = (nodes: PageTreeNode[]): void => {
+      for (const node of nodes) {
+        if (node.type === 'page') {
+          out.push({ node, expanded: false, pageCount: 0 });
+          continue;
+        }
+        const expanded = !collapsedFolders.includes(node.id);
+        out.push({ node, expanded, pageCount: countPagesOf(node) });
+        if (expanded) walk(node.children);
+      }
+    };
+    walk(tree);
+    return out;
+  }, [tree, collapsedFolders]);
+
+  // 根区域可放置：拖到空白处 = 移出到根级
+  const { setNodeRef: setRootRef, isOver: isRootOver } = useDroppable({
+    id: 'page-tree-root',
+    data: { root: true },
+  });
 
   if (!project) return null;
 
@@ -205,8 +427,33 @@ export function PageTree() {
     state.setCurrentPage(page.id);
   };
 
+  const addFolder = (): void => {
+    const state = useEditorStore.getState();
+    const proj = state.projectFile?.project;
+    if (!proj) return;
+    const count = (proj.folders ?? []).length + 1;
+    state.dispatch(createAddFolderCommand(createFolder(`文件夹 ${count}`)));
+    toastSuccess('已新建文件夹，可拖入页面或双击重命名');
+  };
+
+  const addPageInFolder = (folderId: string): void => {
+    const state = useEditorStore.getState();
+    const proj = state.projectFile?.project;
+    if (!proj) return;
+    const count = proj.pages.filter((p) => p.kind === 'page').length + 1;
+    const page = createPage('page', proj.artboardType, { name: `页面 ${count}` });
+    page.parentId = folderId;
+    state.dispatch(createAddPageCommand(page));
+    state.setCurrentPage(page.id);
+    if (state.collapsedFolders.includes(folderId)) state.toggleFolderExpanded(folderId);
+  };
+
   const rename = (pageId: string, name: string): void => {
     useEditorStore.getState().dispatch(createRenamePageCommand(pageId, name));
+  };
+
+  const renameFolder = (folderId: string, name: string): void => {
+    useEditorStore.getState().dispatch(createRenameFolderCommand(folderId, name));
   };
 
   const remove = (page: Page): void => {
@@ -222,13 +469,68 @@ export function PageTree() {
     state.dispatch(createDeletePageCommand(page.id));
   };
 
+  const removeFolder = (folder: PageFolder): void => {
+    const ok = window.confirm(`确定删除文件夹「${folder.name}」吗？其中的页面与子文件夹会上移一级，不会被删除。`);
+    if (!ok) return;
+    useEditorStore.getState().dispatch(createDeleteFolderCommand(folder.id));
+  };
+
   const onDragEnd = (event: DragEndEvent): void => {
-    const activeId = event.active.data.current?.pageId as string | undefined;
-    const overId = event.over?.data.current?.pageId as string | undefined;
-    if (activeId && overId && activeId !== overId) {
-      useEditorStore.getState().dispatch(createReorderPagesCommand(activeId, overId));
+    const activeData = event.active.data.current as { pageId?: string; folderId?: string } | undefined;
+    const overData = event.over?.data.current as { pageId?: string; folderId?: string; root?: boolean } | undefined;
+    if (!activeData || !overData || !event.over) return;
+    const state = useEditorStore.getState();
+    const proj = state.projectFile?.project;
+    if (!proj) return;
+    const expand = (folderId: string): void => {
+      if (state.collapsedFolders.includes(folderId)) state.toggleFolderExpanded(folderId);
+    };
+
+    if (activeData.pageId) {
+      const pageId = activeData.pageId;
+      if (overData.folderId) {
+        if (overData.folderId === pageId) return;
+        state.dispatch(createMovePageIntoFolderCommand(pageId, overData.folderId));
+        expand(overData.folderId);
+      } else if (overData.pageId) {
+        if (overData.pageId === pageId) return;
+        state.dispatch(createMovePageNearCommand(pageId, overData.pageId));
+      } else if (overData.root) {
+        state.dispatch(createMovePageIntoFolderCommand(pageId, null));
+      }
+      return;
+    }
+
+    if (activeData.folderId) {
+      const folderId = activeData.folderId;
+      const folders = proj.folders ?? [];
+      let targetParent: string | null | undefined;
+      if (overData.folderId) {
+        if (overData.folderId === folderId) return;
+        // 防环：不能移入自身或后代文件夹
+        if (descendantFolderIds(folders, folderId).has(overData.folderId)) {
+          toastWarning('不能把文件夹移入它自己的子文件夹');
+          return;
+        }
+        targetParent = overData.folderId;
+      } else if (overData.pageId) {
+        const parent = proj.pages.find((p) => p.id === overData.pageId)?.parentId ?? null;
+        if (parent === folderId) return;
+        if (parent && descendantFolderIds(folders, folderId).has(parent)) {
+          toastWarning('不能把文件夹移入它自己的子文件夹');
+          return;
+        }
+        targetParent = parent;
+      } else if (overData.root) {
+        targetParent = null;
+      }
+      if (targetParent === undefined) return;
+      state.dispatch(createMoveFolderCommand(folderId, targetParent));
+      if (targetParent) expand(targetParent);
     }
   };
+
+  const folderCount = (project as Project).folders?.length ?? 0;
 
   return (
     <section
@@ -239,7 +541,10 @@ export function PageTree() {
         <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
           <h2 className="flex shrink-0 items-baseline gap-1 whitespace-nowrap text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
             页面
-            <span className="text-[10px] font-normal text-zinc-400">({project.pages.length})</span>
+            <span className="text-[10px] font-normal text-zinc-400">
+              ({project.pages.length}
+              {folderCount > 0 ? ` · ${folderCount} 夹` : ''})
+            </span>
           </h2>
           <div className="flex flex-wrap items-center gap-0.5">
             <div className="relative" ref={tplRef}>
@@ -335,6 +640,16 @@ export function PageTree() {
             <div className="mx-0.5 h-4 w-px shrink-0 bg-zinc-200" />
             <button
               type="button"
+              data-testid="add-folder"
+              onClick={addFolder}
+              title="新建文件夹（把页面拖入即成子页面）"
+              className="flex h-6 shrink-0 items-center gap-0.5 whitespace-nowrap rounded-md px-1.5 text-[11px] text-zinc-500 transition-colors hover:bg-zinc-100 hover:text-blue-600"
+            >
+              <FolderPlus size={12} />
+              文件夹
+            </button>
+            <button
+              type="button"
               data-testid="add-page"
               onClick={() => addPage('page')}
               title="新增页面"
@@ -357,18 +672,43 @@ export function PageTree() {
         </div>
       </header>
 
-      <DndContext sensors={sensors} onDragEnd={onDragEnd}>
-        <ul className="min-h-0 flex-1 space-y-1 overflow-y-auto px-2 py-2">
-          {project.pages.map((page) => (
-            <PageRow
-              key={page.id}
-              page={page}
-              isActive={page.id === currentPageId}
-              onSwitch={(id) => useEditorStore.getState().setCurrentPage(id)}
-              onRename={rename}
-              onDelete={remove}
-            />
-          ))}
+      <DndContext sensors={sensors} collisionDetection={innermostCollision} onDragEnd={onDragEnd}>
+        <ul
+          ref={setRootRef}
+          data-testid="page-tree-list"
+          className={cn(
+            'min-h-0 flex-1 space-y-1 overflow-y-auto px-2 py-2',
+            isRootOver && 'rounded-md ring-1 ring-blue-300',
+          )}
+        >
+          {rows.length === 0 ? (
+            <li className="px-2 py-6 text-center text-[11px] text-zinc-400">还没有页面，点击上方「页面」新增</li>
+          ) : null}
+          {rows.map(({ node, expanded, pageCount }) =>
+            node.type === 'folder' ? (
+              <FolderRow
+                key={node.id}
+                node={node}
+                folder={node.folder!}
+                expanded={expanded}
+                pageCount={pageCount}
+                onToggle={(id) => useEditorStore.getState().toggleFolderExpanded(id)}
+                onRename={renameFolder}
+                onDelete={removeFolder}
+                onAddPage={addPageInFolder}
+              />
+            ) : (
+              <PageRow
+                key={node.id}
+                page={node.page!}
+                depth={node.depth}
+                isActive={node.id === currentPageId}
+                onSwitch={(id) => useEditorStore.getState().setCurrentPage(id)}
+                onRename={rename}
+                onDelete={remove}
+              />
+            ),
+          )}
         </ul>
       </DndContext>
       {managerOpen ? (

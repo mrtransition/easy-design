@@ -332,7 +332,7 @@ describe('T09 预览运行时（PreviewApp）', () => {
     });
     expect(pageId(container)).toBe(file.project.pages.find((p) => p.name === '首页')!.id);
     // 原工程数据未被预览适配改动
-    expect(file.schemaVersion).toBe('1.2');
+    expect(file.schemaVersion).toBe('1.3');
     expect(file.project.pages[0].artboard).toEqual({ width: 375, height: 812 });
     expect(file.project.pages[0].device).toBe('phone');
   });

@@ -13,12 +13,13 @@ import type {
   LayerStyle,
   LayerType,
   Page,
+  PageFolder,
   Project,
   ProjectFile,
   StyleMode,
 } from './types';
 
-export const APP_VERSION = '1.2.0';
+export const APP_VERSION = '1.3.0';
 
 /** 画板家族预设：手机、平板、PC 网页、PC 后台（四种新建模板） */
 export const ARTBOARD_PRESETS: Record<ArtboardType, { width: number; height: number; label: string; description: string }> = {
@@ -112,6 +113,15 @@ export function createPage(
   };
 }
 
+/** 新建页面文件夹（schema 1.3）：纯组织容器，不参与渲染与交互。 */
+export function createFolder(name: string, parentId?: string): PageFolder {
+  return {
+    id: createId('fld'),
+    name: name.trim() || '文件夹',
+    ...(parentId ? { parentId } : {}),
+  };
+}
+
 export function createInteraction(sourceLayerId: string, action: Action): Interaction {
   return { id: createId('x'), sourceLayerId, trigger: 'click', action, transition: 'none' };
 }
@@ -159,12 +169,13 @@ export function createBlankProject(name: string, artboardType: ArtboardType, sty
     createdAt: now,
     updatedAt: now,
     pages: [page],
+    folders: [],
     interactions: [],
   };
 }
 
 export function wrapProjectFile(project: Project, assets: Record<AssetId, Asset> = {}): ProjectFile {
-  return { schemaVersion: '1.2', project, assets };
+  return { schemaVersion: '1.3', project, assets };
 }
 
 export function createProjectFile(name: string, artboardType: ArtboardType, styleMode: StyleMode = 'hifi'): ProjectFile {
@@ -511,6 +522,7 @@ export function createTemplateProjectFile(name: string, artboardType: ArtboardTy
     createdAt: now,
     updatedAt: now,
     pages: spec.pages,
+    folders: [],
     interactions: spec.interactions,
   };
   return wrapProjectFile(project);

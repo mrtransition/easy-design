@@ -2,6 +2,7 @@ import { COMPONENT_CATALOG } from '../../components/catalog';
 import { categoryOf, chartTypeLabel, numberSeries, resolveChartOption, seriesOf } from '../../components/renderers/chartOption';
 // 脑图 / 流程图 / 泳道图为辅助设计工具，不属于最终 UI 内容，整体不参与 AI 提示词导出（ADR-005）
 import { isAuxDiagram } from '../../components/renderers/diagram/diagramDsl';
+import { folderPathOf } from '../../domain/folderTree';
 import { DEVICE_LABELS, deviceOfPage } from '../../domain/responsive';
 import { THEME_FONTS, THEME_SHAPES, schemeFromSeed, themeOf } from '../../domain/theme';
 import { tokensOf } from '../../domain/tokens';
@@ -343,11 +344,14 @@ function themeLines(file: ProjectFile, lang: PromptLang): string[] {
 function pageSection(project: Project, page: Page, index: number, lang: PromptLang): string[] {
   const lines: string[] = [];
   const top = page.layers.filter((l) => !l.parentId).slice().reverse();
+  const folderPath = folderPathOf(project, page.id);
+  const pathZh = folderPath.length > 0 ? `（位于 ${folderPath.join(' / ')}）` : '';
+  const pathEn = folderPath.length > 0 ? ` (in ${folderPath.join(' / ')})` : '';
   if (lang === 'zh') {
-    lines.push(`### 页面 ${index + 1}：${page.name}（${pageLabel(page, project)} ${page.artboard.width}×${page.artboard.height}，${page.kind === 'popup' ? '弹窗' : '页面'}）`);
+    lines.push(`### 页面 ${index + 1}：${page.name}${pathZh}（${pageLabel(page, project)} ${page.artboard.width}×${page.artboard.height}，${page.kind === 'popup' ? '弹窗' : '页面'}）`);
     lines.push('布局结构（按 z 序从上到下）：');
   } else {
-    lines.push(`### Page ${index + 1}: ${page.name} (${page.kind === 'popup' ? 'popup' : pageLabel(page, project)} ${page.artboard.width}×${page.artboard.height})`);
+    lines.push(`### Page ${index + 1}: ${page.name}${pathEn} (${page.kind === 'popup' ? 'popup' : pageLabel(page, project)} ${page.artboard.width}×${page.artboard.height})`);
     lines.push('Layout (top to bottom):');
   }
   if (top.length === 0) lines.push(lang === 'zh' ? '- 空页面' : '- Empty page');

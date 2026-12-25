@@ -106,6 +106,7 @@ const pageSchema = z.object({
   id: z.string().min(1),
   name: z.string(),
   kind: z.enum(['page', 'popup']),
+  parentId: z.string().optional(),
   device: z.enum(['phone', 'pad', 'pc']).optional(),
   artboard: z.object({
     width: z.number().finite().positive(),
@@ -113,6 +114,13 @@ const pageSchema = z.object({
   }),
   layers: z.array(layerSchema),
   swipeInteractions: swipeSchema,
+});
+
+/** 页面文件夹（schema 1.3）：纯组织容器 */
+const folderSchema = z.object({
+  id: z.string().min(1),
+  name: z.string(),
+  parentId: z.string().optional(),
 });
 
 const TRANSITIONS = ['none', 'slide-left', 'slide-right', 'slide-up', 'slide-down', 'fade', 'zoom'] as const;
@@ -176,6 +184,7 @@ const projectFileSchema = z.object({
     createdAt: z.string().min(1),
     updatedAt: z.string().min(1),
     pages: z.array(pageSchema).min(1),
+    folders: z.array(folderSchema).optional(),
     interactions: z.array(interactionSchema),
   }),
   assets: z.record(assetSchema),
@@ -255,6 +264,36 @@ export function validateProjectFile(raw: unknown): ValidationResult {
     for (const layer of page.layers) {
       if (layer.parentId && (!ids.has(layer.parentId) || !groupIds.has(layer.parentId))) delete layer.parentId;
     }
+  }
+
+  // 4.6) 页面树完整性（schema 1.3）：文件夹 id 去重；页面 / 文件夹的悬空 parentId 视为根级；打破父链环。
+  {
+    const seenFolder = new Set<string>();
+    const folders = (base.project.folders ?? []).filter((f) => {
+      if (seenFolder.has(f.id)) return false;
+      seenFolder.add(f.id);
+      return true;
+    });
+    const folderIds = new Set(folders.map((f) => f.id));
+    const byId = new Map(folders.map((f) => [f.id, f]));
+    for (const folder of folders) {
+      // 沿父链找环：重复出现即环，断开为根级
+      const chain = new Set<string>([folder.id]);
+      let cur = folder;
+      while (cur.parentId && folderIds.has(cur.parentId)) {
+        if (chain.has(cur.parentId)) {
+          delete folder.parentId;
+          break;
+        }
+        chain.add(cur.parentId);
+        cur = byId.get(cur.parentId)!;
+      }
+      if (folder.parentId && !folderIds.has(folder.parentId)) delete folder.parentId;
+    }
+    for (const page of base.project.pages) {
+      if (page.parentId && !folderIds.has(page.parentId)) delete page.parentId;
+    }
+    base.project.folders = folders;
   }
 
   // 页面级滑动交互：目标必须是存在的普通页面，否则剔除。

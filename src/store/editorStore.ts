@@ -9,6 +9,27 @@ import { useHistoryStore } from './historyStore';
 // patches / inversePatches 用于撤销重做，必须在使用 produceWithPatches 前启用插件
 enablePatches();
 
+/** 文件夹折叠状态（UI 偏好）：按项目存 localStorage，不进工程数据与撤销栈 */
+const FOLDER_COLLAPSED_KEY = (projectId: string): string => `lproto:folder-collapsed:${projectId}`;
+
+function readCollapsedFolders(projectId: string): string[] {
+  try {
+    const raw = localStorage.getItem(FOLDER_COLLAPSED_KEY(projectId));
+    const arr = raw ? JSON.parse(raw) : [];
+    return Array.isArray(arr) ? arr.filter((v): v is string => typeof v === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeCollapsedFolders(projectId: string, ids: string[]): void {
+  try {
+    localStorage.setItem(FOLDER_COLLAPSED_KEY(projectId), JSON.stringify(ids));
+  } catch {
+    /* 隐私模式下忽略写入失败 */
+  }
+}
+
 export interface EditorState {
   projectFile: ProjectFile | null;
   currentPageId: string | null;
@@ -21,11 +42,14 @@ export interface EditorState {
   previewing: boolean;
   /** 画布需要重新适配视口时自增 */
   fitNonce: number;
+  /** 折叠的文件夹 id（schema 1.3 UI 偏好，随项目持久化到 localStorage） */
+  collapsedFolders: string[];
 
   // actions
   loadProject(file: ProjectFile): void;
   closeProject(): void;
   setCurrentPage(pageId: string): void;
+  toggleFolderExpanded(folderId: string): void;
   dispatch(command: Command): void; // 唯一数据写入入口，内部走 history
   undo(): void;
   redo(): void;
@@ -59,6 +83,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   activeTool: 'select',
   previewing: false,
   fitNonce: 0,
+  collapsedFolders: [],
 
   loadProject(file) {
     useHistoryStore.getState().clear();
@@ -72,6 +97,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       activeTool: 'select',
       previewing: false,
       fitNonce: s.fitNonce + 1,
+      collapsedFolders: readCollapsedFolders(file.project.id),
     }));
   },
 
@@ -85,7 +111,18 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       dirty: false,
       activeTool: 'select',
       fitNonce: s.fitNonce + 1,
+      collapsedFolders: [],
     }));
+  },
+
+  toggleFolderExpanded(folderId) {
+    const state = get();
+    const next = state.collapsedFolders.includes(folderId)
+      ? state.collapsedFolders.filter((id) => id !== folderId)
+      : [...state.collapsedFolders, folderId];
+    set({ collapsedFolders: next });
+    const projectId = state.projectFile?.project.id;
+    if (projectId) writeCollapsedFolders(projectId, next);
   },
 
   setCurrentPage(pageId) {

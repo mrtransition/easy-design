@@ -2,7 +2,7 @@ import { DomainError, isRecord } from './errors';
 import { DEFAULT_SEED, DEFAULT_THEME, THEME_PRESETS, isHexColor } from './theme';
 import type { DeviceKind, ProjectFile } from './types';
 
-export const CURRENT_SCHEMA_VERSION = '1.2';
+export const CURRENT_SCHEMA_VERSION = '1.3';
 
 export interface Migration {
   from: string;
@@ -110,10 +110,29 @@ function migrate1_1To1_2(raw: unknown): unknown {
   };
 }
 
+/**
+ * 1.2 → 1.3：页面树引入文件夹（文件概念）与子页面：新增 project.folders 与 page.parentId。
+ * 两者均为可选，旧工程打开后行为保持不变（无文件夹 = 平铺树）。
+ */
+function migrate1_2To1_3(raw: unknown): unknown {
+  if (!isRecord(raw)) return { schemaVersion: '1.3' };
+  if (!isRecord(raw.project)) return { ...raw, schemaVersion: '1.3' };
+  const project = raw.project;
+  return {
+    ...raw,
+    schemaVersion: '1.3',
+    project: {
+      ...project,
+      folders: Array.isArray(project.folders) ? project.folders : [],
+    },
+  };
+}
+
 /** 版本迁移表：按 from 查表循环前进，直到 CURRENT_SCHEMA_VERSION。 */
 export const MIGRATIONS: Migration[] = [
   { from: '1.0', to: '1.1', run: migrate1_0To1_1 },
   { from: '1.1', to: '1.2', run: migrate1_1To1_2 },
+  { from: '1.2', to: '1.3', run: migrate1_2To1_3 },
 ];
 
 function readVersion(raw: unknown): string {

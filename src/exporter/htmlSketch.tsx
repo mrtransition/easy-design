@@ -1,5 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { LayerRenderer } from '../components/renderers';
+import { folderPathOf } from '../domain/folderTree';
 import { magnetMergedIds } from '../domain/magnet';
 import { DEVICE_LABELS, deviceOfPage } from '../domain/responsive';
 import { tokensOf } from '../domain/tokens';
@@ -172,7 +173,9 @@ export function buildHtmlSketch(file: ProjectFile, exportedAt: Date = new Date()
     .map((page, i) => {
       const device = deviceOfPage(page, project);
       const tag = page.kind === 'popup' ? '弹窗' : DEVICE_LABELS[device];
-      return `<li><a href="#page-${i}">${escapeHtml(page.name)} <small>${escapeHtml(tag)}</small></a></li>`;
+      const path = folderPathOf(project, page.id);
+      const nameWithFolder = path.length > 0 ? `${path.join(' / ')} / ${page.name}` : page.name;
+      return `<li><a href="#page-${i}">${escapeHtml(nameWithFolder)} <small>${escapeHtml(tag)}</small></a></li>`;
     })
     .join('');
 
