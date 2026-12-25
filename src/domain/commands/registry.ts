@@ -30,5 +30,7 @@ export {
 export { createUpdateTokensCommand } from './tokens';
 export { createSetThemeCommand } from './theme';
 export { createGroupLayersCommand, createUngroupLayersCommand } from './group';
+export { createAlignLayersCommand, alignLayers, ALIGN_LABELS } from './align';
+export type { AlignMode } from './align';
 export { createTidyPageCommand } from './tidy';
 export type { TidyCommand } from './tidy';

@@ -2,14 +2,17 @@ import { AlignCenter, AlignLeft, AlignRight, ImageUp } from 'lucide-react';
 import type { ChangeEvent } from 'react';
 import { COMPONENT_CATALOG } from '../components/catalog';
 import {
+  createAlignLayersCommand,
   createChangePageDeviceCommand,
   createSetSwipeInteractionCommand,
   createUpdateLayerCommand,
   createUpdateLayersCommand,
   createUpdatePageCommand,
 } from '../domain/commands/registry';
-import type { LayerPatch } from '../domain/commands/registry';
+import type { AlignMode, LayerPatch } from '../domain/commands/registry';
+import { ALIGN_LABELS } from '../domain/commands/registry';
 import { createAsset } from '../domain/factory';
+import { expandGroupSelection } from '../domain/queries';
 import { DEVICE_LABELS, DEVICE_ORDER, deviceOfPage, nextArtboardForDevice } from '../domain/responsive';
 import type { DeviceKind, Layer, LayerStyle, Page, SwipeDirection } from '../domain/types';
 import { useEditorStore } from '../store/editorStore';
@@ -640,10 +643,48 @@ function MultiSection({ selected }: { selected: Layer[] }) {
       .dispatch(createUpdateLayersCommand(ids, p, { name: '批量修改图层', coalesceKey: `multi:${key}:${ids.join(',')}` }));
   };
 
+  const align = (mode: AlignMode): void => {
+    const state = useEditorStore.getState();
+    const page = selectCurrentPage(state);
+    if (!page) return;
+    // 编组选中时对齐其全部成员；普通多选直接对齐选中图层
+    const targetIds = expandGroupSelection(page, ids);
+    state.dispatch(createAlignLayersCommand(page.id, targetIds, mode));
+  };
+
+  const ALIGN_GROUPS: { title: string; modes: AlignMode[] }[] = [
+    { title: '对齐', modes: ['left', 'hcenter', 'right', 'top', 'vcenter', 'bottom'] },
+    { title: '等分', modes: ['same-width', 'same-height', 'same-size', 'h-dist', 'v-dist'] },
+  ];
+
   return (
     <div className={cn(panelSectionCls, 'space-y-2.5')}>
       <h3 className="text-xs font-semibold text-zinc-500">多选（{selected.length} 个图层）</h3>
-      <div className="grid grid-cols-2 gap-x-2 gap-y-2">
+
+      {ALIGN_GROUPS.map((group) => (
+        <div key={group.title} className="space-y-1">
+          <span className="text-[11px] text-zinc-400">{group.title}</span>
+          <div className="flex flex-wrap items-center gap-1" role="group" aria-label={group.title}>
+            {group.modes.map((mode) => (
+              <button
+                key={mode}
+                type="button"
+                data-testid={`align-${mode}`}
+                title={ALIGN_LABELS[mode]}
+                onClick={() => align(mode)}
+                className="h-7 rounded-md border border-zinc-200 bg-white px-2 text-[11px] text-zinc-600 transition-colors hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700"
+              >
+                {ALIGN_LABELS[mode]}
+              </button>
+            ))}
+          </div>
+        </div>
+      ))}
+      <p className="text-[11px] leading-5 text-zinc-400">
+        以选中集合的包围盒为基准；等距分布需至少 3 个图层且不重叠。编组选中时按其全部成员对齐。
+      </p>
+
+      <div className="grid grid-cols-2 gap-x-2 gap-y-2 border-t border-zinc-100 pt-2.5">
         <Field label="X" labelWidth={18}>
           <NumberField value={first.x} onChange={(v) => setAll({ x: v }, 'x')} ariaLabel="批量 X 坐标" />
         </Field>

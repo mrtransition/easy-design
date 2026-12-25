@@ -2,6 +2,7 @@ import { render } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { LayerRenderer } from '../src/components/renderers';
 import {
+  createAlignLayersCommand,
   createDeleteLayersCommand,
   createGroupLayersCommand,
   createMoveLayersCommand,
@@ -9,6 +10,7 @@ import {
   createTidyPageCommand,
   createUngroupLayersCommand,
 } from '../src/domain/commands/registry';
+import { alignLayers } from '../src/domain/commands/align';
 import { createLayer, createPage, createProjectFile } from '../src/domain/factory';
 import { magnetMergedIds } from '../src/domain/magnet';
 import { migrate } from '../src/domain/migration';
@@ -261,6 +263,44 @@ describe('schema 1.2 · 交互 / 状态 / 提示词', () => {
 
     const { container } = render(<PreviewApp file={file} initialPageId={second.id} />);
     expect(container.querySelector('[data-testid="lp-page"]')?.getAttribute('data-page-id')).toBe(second.id);
+  });
+
+  it('多图层对齐：六向对齐 / 等尺寸 / 等距分布，命令可撤销', () => {
+    const base = [
+      createLayer('rect', { x: 0, y: 0, width: 100, height: 40 }),
+      createLayer('rect', { x: 50, y: 100, width: 60, height: 60 }),
+      createLayer('rect', { x: 200, y: 200, width: 80, height: 20 }),
+    ];
+    // 左对齐
+    expect(alignLayers(base, 'left').every((l) => l.x === 0)).toBe(true);
+    // 右对齐（基准 = 最右 280）
+    expect(alignLayers(base, 'right').map((l) => l.x + l.width).every((v) => v === 280)).toBe(true);
+    // 垂直居中（包围盒 y 0–220，中线 110）
+    expect(alignLayers(base, 'vcenter').map((l) => l.y + l.height / 2).every((v) => Math.abs(v - 110) < 0.01)).toBe(true);
+    // 等尺寸 → 全部 100×60
+    expect(alignLayers(base, 'same-size').every((l) => l.width === 100 && l.height === 60)).toBe(true);
+    // 水平等距：首尾固定，中间均匀分布
+    const hDist = alignLayers(base, 'h-dist');
+    expect(hDist[0].x).toBe(0);
+    expect(hDist[2].x + hDist[2].width).toBe(280);
+    const gap1 = hDist[1].x - (hDist[0].x + hDist[0].width);
+    const gap2 = hDist[2].x - (hDist[1].x + hDist[1].width);
+    expect(Math.abs(gap1 - gap2)).toBeLessThan(0.01);
+    // 两个图层等距无操作（数组内容不变，逐项引用不变）
+    const two = base.slice(0, 2);
+    const twoAligned = alignLayers(two, 'h-dist');
+    expect(twoAligned[0]).toBe(two[0]);
+    expect(twoAligned[1]).toBe(two[1]);
+
+    // 命令纳入撤销栈
+    const file = withPage([]);
+    const page = file.project.pages[0];
+    page.layers = base.map((l) => ({ ...l }));
+    useEditorStore.getState().loadProject(file);
+    useEditorStore.getState().dispatch(createAlignLayersCommand(page.id, page.layers.map((l) => l.id), 'left'));
+    expect(useEditorStore.getState().projectFile!.project.pages[0].layers.every((l) => l.x === 0)).toBe(true);
+    useEditorStore.getState().undo();
+    expect(useEditorStore.getState().projectFile!.project.pages[0].layers.map((l) => l.x)).toEqual([0, 50, 200]);
   });
 
   it('AI 提示词：五段式结构、中英双语、单页 / 全项目范围', () => {
