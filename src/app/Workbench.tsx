@@ -1,6 +1,7 @@
 import {
   Copy,
   FolderOpen,
+  HardDrive,
   History,
   LayoutDashboard,
   Layers,
@@ -26,7 +27,7 @@ import {
 } from '../domain/factory';
 import type { ArtboardType, ProjectFile } from '../domain/types';
 import { useEditorStore } from '../store/editorStore';
-import { fileAdapter, localAdapter } from '../storage';
+import { fileAdapter, activeAdapter, useStorageSettings } from '../storage';
 import type { OpenedProject, ProjectMeta } from '../storage';
 import { Button } from '../ui/Button';
 import { cn } from '../ui/cn';
@@ -36,6 +37,7 @@ import { inputCls } from '../ui/styles';
 import { toastError, toastSuccess, toastWarning } from '../ui/Toast';
 import { navigate } from './routes';
 import { SnapshotDialog } from './SnapshotDialog';
+import { StorageLocationDialog } from './StorageLocationDialog';
 
 const TYPE_ICONS: Record<ArtboardType, LucideIcon> = {
   mobile: Smartphone,
@@ -187,11 +189,12 @@ export function Workbench() {
   const [busy, setBusy] = useState(false);
 
   const [snapshotProject, setSnapshotProject] = useState<ProjectMeta | null>(null);
+  const [storageOpen, setStorageOpen] = useState(false);
 
   const refresh = useCallback(async (): Promise<void> => {
     try {
       setLoading(true);
-      const list = await localAdapter.listProjects();
+      const list = await activeAdapter().listProjects();
       setProjects(list);
       setLoadError(null);
     } catch (err) {
@@ -205,9 +208,19 @@ export function Workbench() {
     void refresh();
   }, [refresh]);
 
+  // 初始化存储位置设置（恢复授权目录 / 校验权限），位置变化时重刷列表
+  const storagePref = useStorageSettings((s) => s.pref.kind);
+  const folderReady = useStorageSettings((s) => s.folderReady);
+  useEffect(() => {
+    void useStorageSettings.getState().init();
+  }, []);
+  useEffect(() => {
+    void refresh();
+  }, [storagePref, folderReady, refresh]);
+
   const openById = async (id: string): Promise<void> => {
     try {
-      const file = await localAdapter.readProject(id);
+      const file = await activeAdapter().readProject(id);
       useEditorStore.getState().loadProject(file);
       navigate('editor');
     } catch (err) {
@@ -218,7 +231,7 @@ export function Workbench() {
   const acceptOpened = async (opened: OpenedProject): Promise<void> => {
     for (const w of opened.warnings) toastWarning(w.message);
     try {
-      await localAdapter.writeProject(opened.file);
+      await activeAdapter().writeProject(opened.file);
     } catch (err) {
       toastWarning(`本地缓存写入失败（${errorMessage(err)}），仍可继续编辑并导出`);
     }
@@ -255,7 +268,7 @@ export function Workbench() {
       setBusy(true);
       const name = newName.trim() || '未命名项目';
       const file = useTemplate ? createTemplateProjectFile(name, newType) : createProjectFile(name, newType);
-      await localAdapter.writeProject(file);
+      await activeAdapter().writeProject(file);
       setCreating(false);
       setNewName('');
       useEditorStore.getState().loadProject(file);
@@ -269,9 +282,9 @@ export function Workbench() {
 
   const renameProject = async (id: string, name: string): Promise<void> => {
     try {
-      const file = await localAdapter.readProject(id);
+      const file = await activeAdapter().readProject(id);
       const next: ProjectFile = { ...file, project: { ...file.project, name, updatedAt: new Date().toISOString() } };
-      await localAdapter.writeProject(next);
+      await activeAdapter().writeProject(next);
       const editor = useEditorStore.getState();
       if (editor.projectFile?.project.id === id) editor.markSaved(next);
       await refresh();
@@ -283,12 +296,12 @@ export function Workbench() {
 
   const duplicateProject = async (meta: ProjectMeta): Promise<void> => {
     try {
-      const file = await localAdapter.readProject(meta.id);
+      const file = await activeAdapter().readProject(meta.id);
       const copy = cloneProjectFile(file, { newId: true, name: `${file.project.name} 副本` });
       const now = new Date().toISOString();
       copy.project.createdAt = now;
       copy.project.updatedAt = now;
-      await localAdapter.writeProject(copy);
+      await activeAdapter().writeProject(copy);
       await refresh();
       toastSuccess('已复制项目');
     } catch (err) {
@@ -300,7 +313,7 @@ export function Workbench() {
     const ok = window.confirm(`确定删除项目「${meta.name}」吗？此操作不可撤销，本地工程与快照会一并删除。`);
     if (!ok) return;
     try {
-      await localAdapter.deleteProject(meta.id);
+      await activeAdapter().deleteProject(meta.id);
       await refresh();
       toastSuccess('已删除项目');
     } catch (err) {
@@ -345,6 +358,15 @@ export function Workbench() {
               打开工程文件
             </Button>
             <Button
+              variant="ghost"
+              data-testid="storage-location-toggle"
+              onClick={() => setStorageOpen(true)}
+              title="默认存储位置设置（浏览器本地库 / 自定义文件夹）"
+            >
+              <HardDrive size={15} />
+              存储
+            </Button>
+            <Button
               variant="primary"
               data-testid="new-project"
               onClick={() => {
@@ -365,7 +387,11 @@ export function Workbench() {
         <div className="mb-4 flex items-end justify-between">
           <div>
             <h2 className="text-sm font-semibold text-zinc-900">本地项目</h2>
-            <p className="mt-0.5 text-xs text-zinc-500">工程保存在本机浏览器（IndexedDB）中，数据不会上传网络</p>
+            <p className="mt-0.5 text-xs text-zinc-500" data-testid="storage-location-hint">
+              {useStorageSettings.getState().pref.kind === 'folder'
+                ? `工程以 .lproto 文件保存在目录「${useStorageSettings.getState().pref.folderName ?? ''}」中，数据不上传网络`
+                : '工程保存在本机浏览器（IndexedDB）中，数据不会上传网络'}
+            </p>
           </div>
           <div className="flex items-center gap-1.5">
             <span className="text-xs text-zinc-400" data-testid="project-count">
@@ -564,6 +590,7 @@ export function Workbench() {
           onRestored={() => void refresh()}
         />
       ) : null}
+      {storageOpen ? <StorageLocationDialog open onClose={() => setStorageOpen(false)} /> : null}
     </div>
   );
 }

@@ -2,7 +2,7 @@ import { History, RotateCcw, Save } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import type { ProjectFile } from '../domain/types';
 import { useEditorStore } from '../store/editorStore';
-import { localAdapter } from '../storage';
+import { activeAdapter } from '../storage';
 import type { SnapshotMeta } from '../storage';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
@@ -30,7 +30,7 @@ export function SnapshotDialog({ open, onClose, projectId, onRestored }: Snapsho
   const refresh = useCallback(async () => {
     try {
       setLoading(true);
-      const items = await localAdapter.listSnapshots(projectId);
+      const items = await activeAdapter().listSnapshots(projectId);
       setList(items);
     } catch (err) {
       toastError(err);
@@ -55,10 +55,10 @@ export function SnapshotDialog({ open, onClose, projectId, onRestored }: Snapsho
       if (editor.projectFile && editor.projectFile.project.id === projectId) {
         file = editor.projectFile;
       } else {
-        file = await localAdapter.readProject(projectId);
+        file = await activeAdapter().readProject(projectId);
       }
       const name = label.trim() || `快照 ${list.length + 1}`;
-      await localAdapter.saveSnapshot(projectId, name, file);
+      await activeAdapter().saveSnapshot(projectId, name, file);
       setLabel('');
       toastSuccess(`已保存快照「${name}」`);
       await refresh();
@@ -75,8 +75,8 @@ export function SnapshotDialog({ open, onClose, projectId, onRestored }: Snapsho
     if (!ok) return;
     try {
       setBusy(true);
-      const file = await localAdapter.restoreSnapshot(projectId, snap.id);
-      await localAdapter.writeProject(file);
+      const file = await activeAdapter().restoreSnapshot(projectId, snap.id);
+      await activeAdapter().writeProject(file);
       const editor = useEditorStore.getState();
       if (editor.projectFile && editor.projectFile.project.id === projectId) {
         editor.loadProject(file);

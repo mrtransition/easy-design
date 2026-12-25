@@ -7,7 +7,7 @@ import type { PromptLang, PromptScope } from '../exporter/prompt';
 import { deviceOfPage } from '../domain/responsive';
 import type { ProjectFile } from '../domain/types';
 import { useEditorStore } from '../store/editorStore';
-import { fileAdapter, localAdapter } from '../storage';
+import { activeAdapter, fileAdapter } from '../storage';
 import { toastError, toastSuccess } from '../ui/Toast';
 
 function currentFile(): ProjectFile | null {
@@ -24,7 +24,7 @@ export async function saveCurrentToLocal(): Promise<boolean> {
   if (!file) return false;
   try {
     const next = withTimestamp(file);
-    await localAdapter.writeProject(next);
+    await activeAdapter().writeProject(next);
     useEditorStore.getState().markSaved(next);
     toastSuccess('已保存到本地');
     return true;
