@@ -1,6 +1,6 @@
 import { DndContext, PointerSensor, useDraggable, useDroppable, useSensor, useSensors } from '@dnd-kit/core';
 import type { DragEndEvent } from '@dnd-kit/core';
-import { FileText, FolderCog, GripVertical, LayoutTemplate, Plus, SquareStack, Trash2 } from 'lucide-react';
+import { ChevronDown, FileText, FolderCog, GripVertical, LayoutTemplate, Plus, SquareStack, Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import {
   createAddPageCommand,
@@ -211,82 +211,87 @@ export function PageTree() {
       className="flex h-full min-h-0 flex-col overflow-hidden bg-white"
       data-testid="page-tree"
     >
-      <header className="flex shrink-0 items-center justify-between gap-2 border-b border-zinc-100 px-3 py-2">
-        <h2 className="flex items-baseline gap-1 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
-          页面
-          <span className="text-[10px] font-normal text-zinc-400">({project.pages.length})</span>
-        </h2>
-        <div className="flex items-center gap-0.5">
-          <div className="relative" ref={tplRef}>
+      <header className="shrink-0 border-b border-zinc-100 px-3 py-2">
+        <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
+          <h2 className="flex shrink-0 items-baseline gap-1 whitespace-nowrap text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
+            页面
+            <span className="text-[10px] font-normal text-zinc-400">({project.pages.length})</span>
+          </h2>
+          <div className="flex flex-wrap items-center gap-0.5">
+            <div className="relative" ref={tplRef}>
+              <button
+                type="button"
+                data-testid="page-template-toggle"
+                aria-haspopup="menu"
+                aria-expanded={tplOpen}
+                title="从页面模板新增（登录 / 列表 / 表单）"
+                onClick={() => setTplOpen((v) => !v)}
+                className="flex h-6 shrink-0 items-center gap-1 whitespace-nowrap rounded-md px-1.5 text-[11px] text-zinc-500 transition-colors hover:bg-zinc-100 hover:text-blue-600"
+              >
+                <LayoutTemplate size={12} />
+                模板
+                <ChevronDown size={10} className={tplOpen ? 'rotate-180' : ''} />
+              </button>
+              {tplOpen ? (
+                <div
+                  role="menu"
+                  data-testid="page-template-menu"
+                  className="absolute left-0 top-full z-30 mt-1 min-w-max overflow-hidden rounded-lg border border-zinc-200 bg-white py-1 shadow-xl"
+                >
+                  {PAGE_TEMPLATES.map((tpl) => (
+                    <button
+                      key={tpl.kind}
+                      type="button"
+                      role="menuitem"
+                      data-testid={`page-template-${tpl.kind}`}
+                      className="flex w-full flex-col items-start gap-0.5 px-3 py-2 text-left transition-colors hover:bg-blue-50"
+                      onClick={() => addTemplate(tpl.kind)}
+                    >
+                      <span className="w-full whitespace-nowrap text-xs font-medium text-zinc-700">{tpl.label}</span>
+                      <span className="w-full whitespace-nowrap text-[10px] text-zinc-400" title={tpl.description}>
+                        {tpl.description}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              ) : null}
+            </div>
             <button
               type="button"
-              data-testid="page-template-toggle"
-              aria-haspopup="menu"
-              aria-expanded={tplOpen}
-              title="从页面模板新增（登录 / 列表 / 表单）"
-              onClick={() => setTplOpen((v) => !v)}
-              className="flex h-6 items-center gap-1 rounded-md px-1.5 text-[11px] text-zinc-500 transition-colors hover:bg-zinc-100 hover:text-blue-600"
+              data-testid="template-manager-toggle"
+              aria-label="模板管理"
+              title="模板管理（保存 / 应用自定义模板）"
+              onClick={() => {
+                setTplOpen(false);
+                setManagerOpen(true);
+              }}
+              className="flex h-6 shrink-0 items-center gap-1 whitespace-nowrap rounded-md px-1.5 text-[11px] text-zinc-500 transition-colors hover:bg-zinc-100 hover:text-blue-600"
             >
-              <LayoutTemplate size={12} />
-              模板
+              <FolderCog size={12} />
+              管理
             </button>
-            {tplOpen ? (
-              <div
-                role="menu"
-                data-testid="page-template-menu"
-                className="absolute right-0 top-7 z-30 w-44 overflow-hidden rounded-lg border border-zinc-200 bg-white py-1 shadow-xl"
-              >
-                {PAGE_TEMPLATES.map((tpl) => (
-                  <button
-                    key={tpl.kind}
-                    type="button"
-                    role="menuitem"
-                    data-testid={`page-template-${tpl.kind}`}
-                    className="flex w-full flex-col items-start gap-0.5 px-3 py-1.5 text-left text-xs text-zinc-700 transition-colors hover:bg-blue-50 hover:text-blue-700"
-                    onClick={() => addTemplate(tpl.kind)}
-                  >
-                    <span className="font-medium">{tpl.label}</span>
-                    <span className="text-[10px] text-zinc-400">{tpl.description}</span>
-                  </button>
-                ))}
-              </div>
-            ) : null}
+            <div className="mx-0.5 h-4 w-px shrink-0 bg-zinc-200" />
+            <button
+              type="button"
+              data-testid="add-page"
+              onClick={() => addPage('page')}
+              title="新增页面"
+              className="flex h-6 shrink-0 items-center gap-0.5 whitespace-nowrap rounded-md px-1.5 text-[11px] text-zinc-500 transition-colors hover:bg-zinc-100 hover:text-blue-600"
+            >
+              <Plus size={12} />
+              页面
+            </button>
+            <button
+              type="button"
+              data-testid="add-popup"
+              onClick={() => addPage('popup')}
+              title="新增弹窗"
+              className="flex h-6 shrink-0 items-center gap-0.5 whitespace-nowrap rounded-md px-1.5 text-[11px] text-zinc-500 transition-colors hover:bg-zinc-100 hover:text-blue-600"
+            >
+              <Plus size={12} />
+              弹窗
+            </button>
           </div>
-          <button
-            type="button"
-            data-testid="template-manager-toggle"
-            aria-label="模板管理"
-            title="模板管理（保存 / 应用自定义模板）"
-            onClick={() => {
-              setTplOpen(false);
-              setManagerOpen(true);
-            }}
-            className="flex h-6 items-center gap-1 rounded-md px-1.5 text-[11px] text-zinc-500 transition-colors hover:bg-zinc-100 hover:text-blue-600"
-          >
-            <FolderCog size={12} />
-            管理
-          </button>
-          <div className="mx-0.5 h-4 w-px bg-zinc-200" />
-          <button
-            type="button"
-            data-testid="add-page"
-            onClick={() => addPage('page')}
-            title="新增页面"
-            className="flex h-6 items-center gap-0.5 rounded-md px-1.5 text-[11px] text-zinc-500 transition-colors hover:bg-zinc-100 hover:text-blue-600"
-          >
-            <Plus size={12} />
-            页面
-          </button>
-          <button
-            type="button"
-            data-testid="add-popup"
-            onClick={() => addPage('popup')}
-            title="新增弹窗"
-            className="flex h-6 items-center gap-0.5 rounded-md px-1.5 text-[11px] text-zinc-500 transition-colors hover:bg-zinc-100 hover:text-blue-600"
-          >
-            <Plus size={12} />
-            弹窗
-          </button>
         </div>
       </header>
 

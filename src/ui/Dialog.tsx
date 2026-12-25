@@ -39,7 +39,7 @@ export function Dialog({ open, onClose, title, children, width = 440, footer }: 
         aria-modal="true"
         aria-label={title}
         className="flex max-h-[86vh] w-full flex-col overflow-hidden rounded-xl bg-white shadow-2xl"
-        style={{ width }}
+        style={{ width, maxWidth: '100%' }}
       >
         <div className="flex shrink-0 items-center justify-between border-b border-zinc-100 px-5 py-3.5">
           <h3 className="text-sm font-semibold text-zinc-900">{title}</h3>
