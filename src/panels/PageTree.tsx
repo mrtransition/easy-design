@@ -1,9 +1,10 @@
 import { DndContext, PointerSensor, useDraggable, useDroppable, useSensor, useSensors } from '@dnd-kit/core';
 import type { DragEndEvent } from '@dnd-kit/core';
-import { ChevronDown, FileText, FolderCog, GripVertical, LayoutTemplate, Plus, SquareStack, Trash2 } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { Bookmark, ChevronDown, FileText, FolderCog, GripVertical, LayoutTemplate, Plus, SquareStack, Trash2 } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   createAddPageCommand,
+  createAddUserTemplatePageCommand,
   createDeletePageCommand,
   createRenamePageCommand,
   createReorderPagesCommand,
@@ -11,7 +12,10 @@ import {
 import { createPage } from '../domain/factory';
 import { buildPageTemplate, PAGE_TEMPLATES } from '../domain/pageTemplates';
 import type { PageTemplateKind } from '../domain/pageTemplates';
+import { instantiateUserTemplate } from '../domain/userTemplates';
 import { normalPages } from '../domain/queries';
+import { listUserTemplates } from '../storage/templateLibrary';
+import type { UserTemplateDef } from '../storage/templateLibrary';
 import type { Page } from '../domain/types';
 import { useEditorStore } from '../store/editorStore';
 import { cn } from '../ui/cn';
@@ -147,7 +151,16 @@ export function PageTree() {
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }));
   const [tplOpen, setTplOpen] = useState(false);
   const [managerOpen, setManagerOpen] = useState(false);
+  const [managerNonce, setManagerNonce] = useState(0);
   const tplRef = useRef<HTMLDivElement>(null);
+
+  // 用户自定义模板：下拉打开时刷新一次（刚保存的模板即时出现），管理器关闭后也刷新
+  const [userTemplates, setUserTemplates] = useState<UserTemplateDef[]>([]);
+  useEffect(() => {
+    setUserTemplates(listUserTemplates());
+  }, [tplOpen, managerNonce]);
+  const maxUserTemplates = 6;
+  const shownUserTemplates = useMemo(() => userTemplates.slice(0, maxUserTemplates), [userTemplates]);
 
   useEffect(() => {
     if (!tplOpen) return undefined;
@@ -169,6 +182,17 @@ export function PageTree() {
     state.setCurrentPage(page.id);
     setTplOpen(false);
     toastSuccess(`已添加「${page.name}」页面模板，可继续修改文案与样式`);
+  };
+
+  const addUserTemplate = (tpl: UserTemplateDef): void => {
+    const state = useEditorStore.getState();
+    const proj = state.projectFile?.project;
+    if (!proj) return;
+    const { page, interactions } = instantiateUserTemplate(tpl, proj);
+    state.dispatch(createAddUserTemplatePageCommand(page, interactions));
+    state.setCurrentPage(page.id);
+    setTplOpen(false);
+    toastSuccess(`已应用自定义模板「${tpl.name}」，新增页面可继续修改`);
   };
 
   const addPage = (kind: 'page' | 'popup'): void => {
@@ -236,7 +260,7 @@ export function PageTree() {
                 <div
                   role="menu"
                   data-testid="page-template-menu"
-                  className="absolute left-0 top-full z-30 mt-1 min-w-max overflow-hidden rounded-lg border border-zinc-200 bg-white py-1 shadow-xl"
+                  className="absolute left-0 top-full z-30 mt-1 max-h-[60vh] min-w-max overflow-y-auto rounded-lg border border-zinc-200 bg-white py-1 shadow-xl"
                 >
                   {PAGE_TEMPLATES.map((tpl) => (
                     <button
@@ -253,6 +277,43 @@ export function PageTree() {
                       </span>
                     </button>
                   ))}
+                  {shownUserTemplates.length > 0 ? (
+                    <>
+                      <div className="mt-1 flex items-center gap-1 border-t border-zinc-100 px-3 pb-1 pt-2 text-[10px] font-medium text-zinc-400">
+                        <Bookmark size={10} />
+                        自定义模板
+                      </div>
+                      {shownUserTemplates.map((tpl) => (
+                        <button
+                          key={tpl.id}
+                          type="button"
+                          role="menuitem"
+                          data-testid={`page-user-template-${tpl.id}`}
+                          className="flex w-full flex-col items-start gap-0.5 px-3 py-2 text-left transition-colors hover:bg-blue-50"
+                          onClick={() => addUserTemplate(tpl)}
+                        >
+                          <span className="w-full whitespace-nowrap text-xs font-medium text-zinc-700">{tpl.name}</span>
+                          <span className="w-full whitespace-nowrap text-[10px] text-zinc-400" title={tpl.description}>
+                            {tpl.description || `${tpl.category} · ${tpl.layers.length} 图层`}
+                          </span>
+                        </button>
+                      ))}
+                      {userTemplates.length > maxUserTemplates ? (
+                        <button
+                          type="button"
+                          role="menuitem"
+                          data-testid="page-template-more"
+                          className="w-full whitespace-nowrap px-3 py-1.5 text-left text-[11px] text-blue-600 transition-colors hover:bg-blue-50"
+                          onClick={() => {
+                            setTplOpen(false);
+                            setManagerOpen(true);
+                          }}
+                        >
+                          还有 {userTemplates.length - maxUserTemplates} 个，打开模板管理查看
+                        </button>
+                      ) : null}
+                    </>
+                  ) : null}
                 </div>
               ) : null}
             </div>
@@ -264,6 +325,7 @@ export function PageTree() {
               onClick={() => {
                 setTplOpen(false);
                 setManagerOpen(true);
+                setManagerNonce((n) => n + 1);
               }}
               className="flex h-6 shrink-0 items-center gap-1 whitespace-nowrap rounded-md px-1.5 text-[11px] text-zinc-500 transition-colors hover:bg-zinc-100 hover:text-blue-600"
             >
@@ -309,7 +371,15 @@ export function PageTree() {
           ))}
         </ul>
       </DndContext>
-      {managerOpen ? <TemplateManagerDialog open onClose={() => setManagerOpen(false)} /> : null}
+      {managerOpen ? (
+        <TemplateManagerDialog
+          open
+          onClose={() => {
+            setManagerOpen(false);
+            setManagerNonce((n) => n + 1); // 关闭后刷新下拉中的自定义模板
+          }}
+        />
+      ) : null}
     </section>
   );
 }

@@ -1,4 +1,21 @@
-import { AlignCenter, AlignLeft, AlignRight, ImageUp } from 'lucide-react';
+import {
+  AlignCenter,
+  AlignCenterHorizontal,
+  AlignCenterVertical,
+  AlignEndHorizontal,
+  AlignEndVertical,
+  AlignHorizontalDistributeCenter,
+  AlignLeft,
+  AlignRight,
+  AlignStartHorizontal,
+  AlignStartVertical,
+  AlignVerticalDistributeCenter,
+  Equal,
+  ImageUp,
+  StretchHorizontal,
+  StretchVertical,
+} from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 import type { ChangeEvent } from 'react';
 import { COMPONENT_CATALOG } from '../components/catalog';
 import {
@@ -10,7 +27,6 @@ import {
   createUpdatePageCommand,
 } from '../domain/commands/registry';
 import type { AlignMode, LayerPatch } from '../domain/commands/registry';
-import { ALIGN_LABELS } from '../domain/commands/registry';
 import { createAsset } from '../domain/factory';
 import { expandGroupSelection } from '../domain/queries';
 import { DEVICE_LABELS, DEVICE_ORDER, deviceOfPage, nextArtboardForDevice } from '../domain/responsive';
@@ -652,6 +668,21 @@ function MultiSection({ selected }: { selected: Layer[] }) {
     state.dispatch(createAlignLayersCommand(page.id, targetIds, mode));
   };
 
+  /** 对齐按钮：图标直观示意对齐方向/分布方式，悬停显示中文名 */
+  const ALIGN_BUTTONS: Record<AlignMode, { Icon: LucideIcon; label: string }> = {
+    left: { Icon: AlignStartVertical, label: '左对齐' },
+    hcenter: { Icon: AlignCenterVertical, label: '水平居中' },
+    right: { Icon: AlignEndVertical, label: '右对齐' },
+    top: { Icon: AlignStartHorizontal, label: '顶对齐' },
+    vcenter: { Icon: AlignCenterHorizontal, label: '垂直居中' },
+    bottom: { Icon: AlignEndHorizontal, label: '底对齐' },
+    'same-width': { Icon: StretchHorizontal, label: '等宽' },
+    'same-height': { Icon: StretchVertical, label: '等高' },
+    'same-size': { Icon: Equal, label: '等尺寸' },
+    'h-dist': { Icon: AlignHorizontalDistributeCenter, label: '水平等距分布' },
+    'v-dist': { Icon: AlignVerticalDistributeCenter, label: '垂直等距分布' },
+  };
+
   const ALIGN_GROUPS: { title: string; modes: AlignMode[] }[] = [
     { title: '对齐', modes: ['left', 'hcenter', 'right', 'top', 'vcenter', 'bottom'] },
     { title: '等分', modes: ['same-width', 'same-height', 'same-size', 'h-dist', 'v-dist'] },
@@ -665,18 +696,22 @@ function MultiSection({ selected }: { selected: Layer[] }) {
         <div key={group.title} className="space-y-1">
           <span className="text-[11px] text-zinc-400">{group.title}</span>
           <div className="flex flex-wrap items-center gap-1" role="group" aria-label={group.title}>
-            {group.modes.map((mode) => (
-              <button
-                key={mode}
-                type="button"
-                data-testid={`align-${mode}`}
-                title={ALIGN_LABELS[mode]}
-                onClick={() => align(mode)}
-                className="h-7 rounded-md border border-zinc-200 bg-white px-2 text-[11px] text-zinc-600 transition-colors hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700"
-              >
-                {ALIGN_LABELS[mode]}
-              </button>
-            ))}
+            {group.modes.map((mode) => {
+              const { Icon, label } = ALIGN_BUTTONS[mode];
+              return (
+                <button
+                  key={mode}
+                  type="button"
+                  data-testid={`align-${mode}`}
+                  aria-label={label}
+                  title={label}
+                  onClick={() => align(mode)}
+                  className="flex h-8 w-8 items-center justify-center rounded-md border border-zinc-200 bg-white text-zinc-500 transition-colors hover:border-blue-300 hover:bg-blue-50 hover:text-blue-600"
+                >
+                  <Icon size={15} strokeWidth={1.9} />
+                </button>
+              );
+            })}
           </div>
         </div>
       ))}

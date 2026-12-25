@@ -34,3 +34,4 @@ export { createAlignLayersCommand, alignLayers, ALIGN_LABELS } from './align';
 export type { AlignMode } from './align';
 export { createTidyPageCommand } from './tidy';
 export type { TidyCommand } from './tidy';
+export { createAddUserTemplatePageCommand, instantiateUserTemplate } from '../userTemplates';
