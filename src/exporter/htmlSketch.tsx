@@ -75,6 +75,7 @@ function renderLayer(layer: Layer, styleMode: Project['styleMode'], file: Projec
       styleMode={styleMode}
       assets={file.assets}
       tokens={tokensOf(file.project)}
+      staticSketch
     />,
   );
   const opacity = Math.max(0, Math.min(1, (layer.style.opacity ?? 100) / 100));

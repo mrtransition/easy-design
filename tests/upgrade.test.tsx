@@ -40,7 +40,8 @@ describe('整改升级：组件补齐与状态变体', () => {
     expect(LAYER_TYPES).toContain('sidebar');
     expect(LAYER_TYPES).toContain('morphLoading');
     expect(LAYER_TYPES).toContain('waveProgress');
-    expect(LAYER_TYPES.length).toBe(44);
+    expect(LAYER_TYPES).toContain('chart');
+    expect(LAYER_TYPES.length).toBe(45);
     for (const type of LAYER_TYPES) {
       expect(COMPONENT_CATALOG[type].label.length).toBeGreaterThan(0);
     }

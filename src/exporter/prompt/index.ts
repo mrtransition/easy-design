@@ -1,4 +1,5 @@
 import { COMPONENT_CATALOG } from '../../components/catalog';
+import { categoryOf, chartTypeLabel, numberSeries, resolveChartOption, seriesOf } from '../../components/renderers/chartOption';
 import { DEVICE_LABELS, deviceOfPage } from '../../domain/responsive';
 import { THEME_FONTS, THEME_SHAPES, schemeFromSeed, themeOf } from '../../domain/theme';
 import { tokensOf } from '../../domain/tokens';
@@ -217,6 +218,25 @@ function propsSummaryOf(layer: Layer, lang: PromptLang): string {
     case 'skeleton':
       push(zh ? `${numOf(p.rows) ?? 3} 行占位` : `${numOf(p.rows) ?? 3} rows`);
       break;
+    case 'chart': {
+      const resolved = resolveChartOption(layer);
+      push(zh ? `ECharts 图表类型：${chartTypeLabel(resolved.type)}（${resolved.type}）` : `ECharts ${chartTypeLabel(resolved.type)} (${resolved.type})`);
+      push(typeof p.title === 'string' && p.title.trim() ? (zh ? `标题「${p.title.trim()}」` : `title "${p.title.trim()}"`) : null);
+      push(p.legend !== false ? (zh ? '显示图例' : 'legend on') : null);
+      const series = seriesOf(resolved.option);
+      const cats = categoryOf(resolved.option);
+      const dataCount = numberSeries(series[0]?.data).length;
+      push(zh ? `${series.length} 个系列、${dataCount} 个数据点` : `${series.length} series, ${dataCount} data points`);
+      push(cats.length > 0 ? (zh ? `维度「${cats.join(zh ? ' / ' : ', ')}」` : `categories [${cats.join(', ')}]`) : null);
+      push(
+        resolved.custom
+          ? zh
+            ? '已合并自定义 option JSON（完整内容见 HTML 草图的 data-echarts-option 属性，可用 ECharts 直接还原）'
+            : 'custom option JSON merged (full option in data-echarts-option attribute of the HTML sketch, ready for ECharts)'
+          : null,
+      );
+      break;
+    }
     case 'upload':
     case 'empty':
     case 'tooltip':

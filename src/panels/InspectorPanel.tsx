@@ -18,6 +18,7 @@ import {
 import type { LucideIcon } from 'lucide-react';
 import type { ChangeEvent } from 'react';
 import { COMPONENT_CATALOG } from '../components/catalog';
+import { parseOptionJson } from '../components/renderers/chartOption';
 import {
   createAlignLayersCommand,
   createChangePageDeviceCommand,
@@ -452,6 +453,30 @@ function PropControls({ layer }: { layer: Layer }) {
                 value={value}
                 maxLength={120}
                 onChange={(e) => setProp(f.key, e.target.value)}
+              />
+            </Field>
+          );
+        }
+        if (f.kind === 'textarea') {
+          return (
+            <Field key={f.key} label={f.label}>
+              <textarea
+                rows={5}
+                aria-label={f.label}
+                className={cn(inputCls, 'h-auto resize-y py-1.5 font-mono text-[11px] leading-4')}
+                value={value}
+                spellCheck={false}
+                data-testid={`prop-textarea-${f.key}`}
+                onChange={(e) => setProp(f.key, e.target.value)}
+                onBlur={
+                  f.validate === 'json'
+                    ? () => {
+                        if (value.trim() && parseOptionJson(value) === null) {
+                          toastWarning('自定义 option JSON 格式有误，渲染时将回退默认演示数据');
+                        }
+                      }
+                    : undefined
+                }
               />
             </Field>
           );

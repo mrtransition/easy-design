@@ -182,6 +182,7 @@ export type LayerType =
   | 'progress'
   | 'rate'
   | 'slider'
+  | 'chart'
   // 导航与反馈
   | 'breadcrumb'
   | 'pagination'

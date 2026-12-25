@@ -1,13 +1,16 @@
 import type { LayerStyle, LayerType } from '../domain/types';
+import { CHART_TYPE_OPTIONS } from './renderers/chartOption';
 
 export interface PropFieldMeta {
   key: string;
   label: string;
-  kind: 'number' | 'boolean' | 'select' | 'text' | 'icon';
+  kind: 'number' | 'boolean' | 'select' | 'text' | 'icon' | 'textarea';
   min?: number;
   max?: number;
   step?: number;
   options?: readonly { value: string; label: string }[];
+  /** kind=textarea 时可选：失焦校验 JSON 合法性（用于 ECharts option） */
+  validate?: 'json';
 }
 
 export interface ComponentMeta {
@@ -557,6 +560,34 @@ export const COMPONENT_CATALOG: Record<LayerType, ComponentMeta> = {
     propFields: [{ key: 'value', label: '位置', kind: 'number', min: 0, max: 100, step: 1 }],
     category: '数据',
   },
+  chart: {
+    type: 'chart',
+    label: '图表',
+    icon: 'BarChart3',
+    defaultSize: { width: 320, height: 240 },
+    defaultStyle: { fill: '#FFFFFF', stroke: '#E5E6EB', strokeWidth: 1, radius: 8, opacity: 100 },
+    styleKeys: ['fill', 'stroke', 'strokeWidth', 'radius', 'opacity'],
+    defaultProps: {
+      chartType: 'bar',
+      title: '',
+      legend: true,
+      tooltip: true,
+      optionJson: '',
+    },
+    propFields: [
+      { key: 'chartType', label: '图表类型', kind: 'select', options: CHART_TYPE_OPTIONS },
+      { key: 'title', label: '标题', kind: 'text' },
+      { key: 'legend', label: '显示图例', kind: 'boolean' },
+      { key: 'tooltip', label: '悬浮提示框', kind: 'boolean' },
+      {
+        key: 'optionJson',
+        label: '自定义 option JSON（深度合并覆盖默认，不支持函数）',
+        kind: 'textarea',
+        validate: 'json',
+      },
+    ],
+    category: '数据',
+  },
 
   // ---- 导航与反馈（breadcrumb / pagination / steps / timeline）----
   breadcrumb: {
@@ -888,6 +919,7 @@ export const COMPONENT_LIST: readonly ComponentMeta[] = [
   COMPONENT_CATALOG.progress,
   COMPONENT_CATALOG.rate,
   COMPONENT_CATALOG.slider,
+  COMPONENT_CATALOG.chart,
   COMPONENT_CATALOG.breadcrumb,
   COMPONENT_CATALOG.pagination,
   COMPONENT_CATALOG.steps,

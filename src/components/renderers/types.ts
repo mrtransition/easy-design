@@ -11,4 +11,6 @@ export interface RendererProps {
   tokens?: DesignTokens;
   /** 当前交互状态（仅预览运行时传入，编辑画布不传） */
   state?: InteractionState;
+  /** 静态导出模式（HTML 草图）：渲染零脚本静态内容而非真实 ECharts Canvas */
+  staticSketch?: boolean;
 }
