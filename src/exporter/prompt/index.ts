@@ -1,5 +1,7 @@
 import { COMPONENT_CATALOG } from '../../components/catalog';
 import { categoryOf, chartTypeLabel, numberSeries, resolveChartOption, seriesOf } from '../../components/renderers/chartOption';
+// 脑图 / 流程图 / 泳道图为辅助设计工具，不属于最终 UI 内容，整体不参与 AI 提示词导出（ADR-005）
+import { isAuxDiagram } from '../../components/renderers/diagram/diagramDsl';
 import { DEVICE_LABELS, deviceOfPage } from '../../domain/responsive';
 import { THEME_FONTS, THEME_SHAPES, schemeFromSeed, themeOf } from '../../domain/theme';
 import { tokensOf } from '../../domain/tokens';
@@ -350,7 +352,8 @@ function pageSection(project: Project, page: Page, index: number, lang: PromptLa
   }
   if (top.length === 0) lines.push(lang === 'zh' ? '- 空页面' : '- Empty page');
   for (const layer of top) {
-    if (layer.type === 'group') continue;
+    // 辅助设计图（脑图 / 流程图 / 泳道图）不作为页面内容输出
+    if (layer.type === 'group' || isAuxDiagram(layer.type)) continue;
     lines.push(layerLine(layer, lang));
   }
   const groups = page.layers.filter((l) => l.type === 'group');
@@ -361,7 +364,7 @@ function pageSection(project: Project, page: Page, index: number, lang: PromptLa
       const children = Array.isArray(group.props.childrenIds) ? (group.props.childrenIds as string[]) : [];
       for (const id of children) {
         const child = page.layers.find((l) => l.id === id);
-        if (child) lines.push(`  ${layerLine(child, lang)}`);
+        if (child && !isAuxDiagram(child.type)) lines.push(`  ${layerLine(child, lang)}`);
       }
     }
   }
@@ -402,14 +405,14 @@ export function buildAiPrompt(file: ProjectFile, opts: PromptOptions): string {
   if (lang === 'zh') {
     lines.push(`- 项目：${project.name}；共 ${project.pages.filter((p) => p.kind === 'page').length} 个页面、${project.pages.filter((p) => p.kind === 'popup').length} 个弹窗`);
     for (const p of pages) {
-      lines.push(`- ${p.name}：${pageLabel(p, project)} ${p.artboard.width}×${p.artboard.height}，${p.layers.length} 个图层`);
+      lines.push(`- ${p.name}：${pageLabel(p, project)} ${p.artboard.width}×${p.artboard.height}，${p.layers.filter((l) => !isAuxDiagram(l.type)).length} 个图层`);
     }
     lines.push('');
     lines.push('## 二、布局结构');
   } else {
     lines.push(`- Project: ${project.name}; ${project.pages.filter((p) => p.kind === 'page').length} pages, ${project.pages.filter((p) => p.kind === 'popup').length} popups`);
     for (const p of pages) {
-      lines.push(`- ${p.name}: ${pageLabel(p, project)} ${p.artboard.width}×${p.artboard.height}, ${p.layers.length} layers`);
+      lines.push(`- ${p.name}: ${pageLabel(p, project)} ${p.artboard.width}×${p.artboard.height}, ${p.layers.filter((l) => !isAuxDiagram(l.type)).length} layers`);
     }
     lines.push('');
     lines.push('## 2. Layout');
@@ -422,7 +425,11 @@ export function buildAiPrompt(file: ProjectFile, opts: PromptOptions): string {
 
   lines.push(lang === 'zh' ? '## 三、组件明细' : '## 3. Component details');
   const counts = new Map<string, number>();
-  for (const page of pages) for (const layer of page.layers) counts.set(layer.type, (counts.get(layer.type) ?? 0) + 1);
+  for (const page of pages)
+    for (const layer of page.layers) {
+      if (isAuxDiagram(layer.type)) continue;
+      counts.set(layer.type, (counts.get(layer.type) ?? 0) + 1);
+    }
   for (const [type, count] of counts) {
     const label = COMPONENT_CATALOG[type as keyof typeof COMPONENT_CATALOG]?.label ?? type;
     lines.push(lang === 'zh' ? `- ${label}（${type}）× ${count}` : `- ${label} (${type}) × ${count}`);

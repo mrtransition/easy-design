@@ -21,10 +21,12 @@ import {
   Loader2,
   MessageSquare,
   Minus,
+  Network,
   PanelLeft,
   PanelTop,
   Plus,
   RectangleHorizontal,
+  Rows3,
   Search,
   SlidersHorizontal,
   Square,
@@ -40,6 +42,7 @@ import {
   Upload,
   User,
   Waves,
+  Workflow,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
@@ -108,9 +111,12 @@ const ICONS: Record<string, LucideIcon> = {
   AppWindow,
   Loader2,
   Waves,
+  Network,
+  Workflow,
+  Rows3,
 };
 
-const CATEGORY_ORDER: ComponentCategory[] = ['基础', '表单', '数据', '导航', '反馈'];
+const CATEGORY_ORDER: ComponentCategory[] = ['基础', '表单', '数据', '导航', '反馈', '图表'];
 
 const THUMB_W = 112;
 const THUMB_H = 44;

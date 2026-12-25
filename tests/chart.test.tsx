@@ -26,7 +26,7 @@ describe('ECharts 图表组件 · 目录与 schema', () => {
     expect(LAYER_TYPES).toContain('chart');
     const meta = COMPONENT_CATALOG.chart;
     expect(meta.label).toBe('图表');
-    expect(meta.category).toBe('数据');
+    expect(meta.category).toBe('图表');
     expect(meta.defaultProps).toEqual({ chartType: 'bar', title: '', legend: true, tooltip: true, optionJson: '' });
     const typeField = meta.propFields.find((f) => f.key === 'chartType');
     expect(typeField?.kind).toBe('select');

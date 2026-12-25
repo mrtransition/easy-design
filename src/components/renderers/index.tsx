@@ -13,6 +13,7 @@ import { RectRenderer } from './RectRenderer';
 import { TextRenderer } from './TextRenderer';
 import { MorphLoadingRenderer, WaveProgressRenderer } from './MotionRenderers';
 import { ChartRenderer } from './ChartRenderer';
+import { DiagramRenderer } from './DiagramRenderer';
 import type { RendererProps } from './types';
 import { DEFAULT_TOKENS, resolveLayerTokens } from '../../domain/tokens';
 import { applyInteractionState, LoadingOverlay } from './state';
@@ -73,6 +74,10 @@ function renderByType(props: RendererProps) {
       return <SliderRenderer {...props} />;
     case 'chart':
       return <ChartRenderer {...props} />;
+    case 'mindmap':
+    case 'flowchart':
+    case 'swimlane':
+      return <DiagramRenderer {...props} />;
     case 'breadcrumb':
       return <BreadcrumbRenderer {...props} />;
     case 'pagination':

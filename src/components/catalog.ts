@@ -1,5 +1,6 @@
 import type { LayerStyle, LayerType } from '../domain/types';
 import { CHART_TYPE_OPTIONS } from './renderers/chartOption';
+import { FLOWCHART_DEMO, MINDMAP_DEMO, SWIMLANE_DEMO } from './renderers/diagram/diagramDsl';
 
 export interface PropFieldMeta {
   key: string;
@@ -28,7 +29,7 @@ export interface ComponentMeta {
   category?: ComponentCategory;
 }
 
-export type ComponentCategory = '基础' | '表单' | '数据' | '导航' | '反馈';
+export type ComponentCategory = '基础' | '表单' | '数据' | '图表' | '导航' | '反馈';
 
 export const ICON_NAMES = [
   // 通用
@@ -586,7 +587,58 @@ export const COMPONENT_CATALOG: Record<LayerType, ComponentMeta> = {
         validate: 'json',
       },
     ],
-    category: '数据',
+    category: '图表',
+  },
+  mindmap: {
+    type: 'mindmap',
+    label: '脑图',
+    icon: 'Network',
+    defaultSize: { width: 480, height: 320 },
+    defaultStyle: { fill: '#FFFFFF', stroke: '#E5E6EB', strokeWidth: 1, radius: 8, opacity: 100 },
+    styleKeys: ['fill', 'stroke', 'strokeWidth', 'radius', 'opacity'],
+    defaultProps: { content: MINDMAP_DEMO },
+    propFields: [
+      {
+        key: 'content',
+        label: '内容（缩进文本：每行一个节点，2 空格缩进一级）',
+        kind: 'textarea',
+      },
+    ],
+    category: '图表',
+  },
+  flowchart: {
+    type: 'flowchart',
+    label: '流程图',
+    icon: 'Workflow',
+    defaultSize: { width: 420, height: 460 },
+    defaultStyle: { fill: '#FFFFFF', stroke: '#E5E6EB', strokeWidth: 1, radius: 8, opacity: 100 },
+    styleKeys: ['fill', 'stroke', 'strokeWidth', 'radius', 'opacity'],
+    defaultProps: { content: FLOWCHART_DEMO },
+    propFields: [
+      {
+        key: 'content',
+        label: '内容（A(开始) --> B[步骤] --> C{判断?}；分支：-->|是| D）',
+        kind: 'textarea',
+      },
+    ],
+    category: '图表',
+  },
+  swimlane: {
+    type: 'swimlane',
+    label: '泳道图',
+    icon: 'Rows3',
+    defaultSize: { width: 640, height: 300 },
+    defaultStyle: { fill: '#FFFFFF', stroke: '#E5E6EB', strokeWidth: 1, radius: 8, opacity: 100 },
+    styleKeys: ['fill', 'stroke', 'strokeWidth', 'radius', 'opacity'],
+    defaultProps: { content: SWIMLANE_DEMO },
+    propFields: [
+      {
+        key: 'content',
+        label: '内容（每行一条：泳道: 步骤，按时间顺序自动连线）',
+        kind: 'textarea',
+      },
+    ],
+    category: '图表',
   },
 
   // ---- 导航与反馈（breadcrumb / pagination / steps / timeline）----
@@ -920,6 +972,9 @@ export const COMPONENT_LIST: readonly ComponentMeta[] = [
   COMPONENT_CATALOG.rate,
   COMPONENT_CATALOG.slider,
   COMPONENT_CATALOG.chart,
+  COMPONENT_CATALOG.mindmap,
+  COMPONENT_CATALOG.flowchart,
+  COMPONENT_CATALOG.swimlane,
   COMPONENT_CATALOG.breadcrumb,
   COMPONENT_CATALOG.pagination,
   COMPONENT_CATALOG.steps,

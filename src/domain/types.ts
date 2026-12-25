@@ -183,6 +183,10 @@ export type LayerType =
   | 'rate'
   | 'slider'
   | 'chart'
+  // 辅助设计图（脑图 / 流程图 / 泳道图，不参与 AI 提示词导出）
+  | 'mindmap'
+  | 'flowchart'
+  | 'swimlane'
   // 导航与反馈
   | 'breadcrumb'
   | 'pagination'

@@ -57,7 +57,7 @@ export const layerSchema = z.object({
   type: z.enum([
     'rect', 'text', 'button', 'input', 'image', 'list', 'navbar', 'card', 'icon',
     'select', 'textarea', 'switch', 'checkbox', 'radio', 'date', 'number', 'search',
-    'table', 'tabs', 'tag', 'avatar', 'badge', 'stats', 'progress', 'rate', 'slider', 'chart',
+    'table', 'tabs', 'tag', 'avatar', 'badge', 'stats', 'progress', 'rate', 'slider', 'chart', 'mindmap', 'flowchart', 'swimlane',
     'breadcrumb', 'pagination', 'steps', 'timeline', 'bottomTab', 'sidebar',
     'collapse', 'modal', 'empty', 'skeleton', 'alert', 'divider', 'carousel', 'upload', 'tree', 'tooltip',
     'group', 'morphLoading', 'waveProgress',
