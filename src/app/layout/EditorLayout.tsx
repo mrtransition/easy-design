@@ -1,6 +1,7 @@
 import { DndContext, DragOverlay, PointerSensor, useSensor, useSensors } from '@dnd-kit/core';
 import type { DragEndEvent, DragStartEvent } from '@dnd-kit/core';
 import {
+  Archive,
   Blocks,
   ChevronDown,
   ChevronLeft,
@@ -69,6 +70,7 @@ import { IconButton } from '../../ui/IconButton';
 import { toastSuccess, toastWarning } from '../../ui/Toast';
 import {
   copyAiPrompt,
+  exportCurrentDeliveryPackage,
   exportCurrentHtmlSketch,
   exportCurrentLproto,
   exportCurrentOfflineBundle,
@@ -612,6 +614,19 @@ export function EditorLayout() {
                       <span>
                         <span className="block font-medium">导出 HTML 草图 .html</span>
                         <span className="block text-[11px] text-zinc-400">静态单文件 · 全部页面 + 设备外壳，便于截图或交给 AI 做高保真</span>
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      data-testid="export-delivery"
+                      className="flex w-full items-center gap-2.5 px-3 py-2 text-left text-xs text-zinc-700 transition-colors hover:bg-zinc-50"
+                      onClick={() => runExport(exportCurrentDeliveryPackage)}
+                    >
+                      <Archive size={15} className="text-zinc-400" />
+                      <span>
+                        <span className="block font-medium">一键交付包 .zip</span>
+                        <span className="block text-[11px] text-zinc-400">草图 HTML + AI 提示词（中/英）+ 交互说明 + README，直接投喂 AI / 开发</span>
                       </span>
                     </button>
                     <button

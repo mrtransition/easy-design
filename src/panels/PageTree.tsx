@@ -11,6 +11,7 @@ import {
   GripVertical,
   LayoutTemplate,
   Plus,
+  Sparkles,
   SquareStack,
   Trash2,
 } from 'lucide-react';
@@ -42,6 +43,7 @@ import type { Page, PageFolder, Project } from '../domain/types';
 import { useEditorStore } from '../store/editorStore';
 import { cn } from '../ui/cn';
 import { toastSuccess, toastWarning } from '../ui/Toast';
+import { SkeletonDialog } from '../app/SkeletonDialog';
 import { TemplateManagerDialog } from './TemplateManagerDialog';
 
 /** 碰撞检测：多个可放置目标重叠时取面积最小（最内层）的，页面行优先于根区域。 */
@@ -383,6 +385,7 @@ export function PageTree() {
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }));
   const [tplOpen, setTplOpen] = useState(false);
   const [managerOpen, setManagerOpen] = useState(false);
+  const [skeletonOpen, setSkeletonOpen] = useState(false);
   const [managerNonce, setManagerNonce] = useState(0);
   const tplRef = useRef<HTMLDivElement>(null);
 
@@ -640,6 +643,23 @@ export function PageTree() {
                       </span>
                     </button>
                   ))}
+                  <div className="mt-1 flex items-center gap-1 border-t border-zinc-100 px-3 pb-1 pt-2 text-[10px] font-medium text-zinc-400">
+                    <Sparkles size={10} />
+                    文字生成
+                  </div>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    data-testid="page-skeleton-generate"
+                    className="flex w-full items-center gap-2 px-3 py-2 text-left transition-colors hover:bg-blue-50"
+                    onClick={() => {
+                      setTplOpen(false);
+                      setSkeletonOpen(true);
+                    }}
+                  >
+                    <Sparkles size={14} className="text-blue-500" />
+                    <span className="whitespace-nowrap text-xs font-medium text-blue-600">文字生成页面骨架</span>
+                  </button>
                   {shownUserTemplates.length > 0 ? (
                     <>
                       <div className="mt-1 flex items-center gap-1 border-t border-zinc-100 px-3 pb-1 pt-2 text-[10px] font-medium text-zinc-400">
@@ -771,6 +791,7 @@ export function PageTree() {
           }}
         />
       ) : null}
+      <SkeletonDialog open={skeletonOpen} onClose={() => setSkeletonOpen(false)} project={project} />
     </section>
   );
 }

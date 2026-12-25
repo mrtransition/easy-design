@@ -1,4 +1,5 @@
 import { downloadBlob, downloadBytes } from '../exporter/download';
+import { buildDeliveryPackage } from '../exporter/deliveryPackage';
 import { buildHtmlSketch } from '../exporter/htmlSketch';
 import { buildOfflineBundle, fetchRuntimeJs } from '../exporter/offlineBundle';
 import { exportArtboardPng, pngFileName } from '../exporter/png';
@@ -70,6 +71,22 @@ export function exportCurrentHtmlSketch(): void {
     const { html, fileName } = buildHtmlSketch(file);
     downloadBlob(new Blob([html], { type: 'text/html;charset=utf-8' }), fileName);
     toastSuccess(`已导出 HTML 草图 ${fileName}（可直接截图或交给 AI 做高保真设计）`);
+  } catch (err) {
+    toastError(err);
+  }
+}
+
+/**
+ * 一键交付包（zip）：HTML 草图 + AI 提示词（中/英）+ 交互说明 + README，
+ * 全部本地生成，可直接投喂 AI / 开发做高保真还原。
+ */
+export function exportCurrentDeliveryPackage(): void {
+  const file = currentFile();
+  if (!file) return;
+  try {
+    const { bytes, fileName } = buildDeliveryPackage(file);
+    downloadBytes(bytes, fileName, 'application/zip');
+    toastSuccess(`已导出一键交付包 ${fileName}（含草图 / AI 提示词 / 交互说明）`);
   } catch (err) {
     toastError(err);
   }
